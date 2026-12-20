@@ -26,6 +26,14 @@ jobs:
           echo '--- HOME SCREEN STRINGS ---'
           grep -RniE 'Добавить сервер|Add server|add server|WARP|backup' /tmp/leyer-source/LEYER-VPN/app/lib | head -100 || true
 
+      - name: Upload unpacked source for design work
+        uses: actions/upload-artifact@v4
+        with:
+          name: LEYER-VPN-source-for-editing
+          path: /tmp/leyer-source/LEYER-VPN
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Set up Java
         uses: actions/setup-java@v5
         with:
