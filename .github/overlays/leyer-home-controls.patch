@@ -1,0 +1,128 @@
+--- a/app/lib/screens/home/widgets/home_controls.dart
++++ b/app/lib/screens/home/widgets/home_controls.dart
+@@ -121,38 +121,95 @@
+             final guardActive = CoreRejectState.I.guardActive;
+             final pressable =
+                 checking || (!guardActive && toggleEnabled);
+-            return FilledButton.icon(
+-          // §372 — D-pad: на Android TV фокус при открытии экрана должен
+-          // стоять на главном действии, иначе первое нажатие пульта
+-          // уходит в никуда и выглядит как «кнопки не работают».
+-          autofocus: true,
+-          onPressed: pressable
+-              ? () {
+-                  HapticService.I.onConnectTap();
+-                  if (checking) {
+-                    CoreRejectState.I.cancelRun();
+-                  } else if (state.tunnelUp) {
+-                    confirmStop(context, controller, state);
+-                  } else {
+-                    onStartWithAutoRefresh();
+-                  }
+-                }
+-              : null,
+-          icon: Icon(
+-            state.tunnelUp || checking
+-                ? Icons.stop_rounded
+-                : Icons.play_arrow_rounded,
+-            size: 20,
+-          ),
+-          label: Text(state.tunnelUp
+-              ? getLocalText.s("Stop")
+-              // Фича 478 — во время тихого цикла кнопка говорит, чем
+-              // занята и сколько уже выключено; отмена доступна всегда.
+-              : checking
+-                  ? getLocalText.plural(
+-                      "Checking servers… (%d disabled)",
+-                      CoreRejectState.I.disabled.length)
+-                  : getLocalText.s("Start")),
++            final connected = state.tunnelUp;
++            final accent = Theme.of(context).colorScheme.primary;
++            final buttonLabel = connected
++                ? getLocalText.s("Stop")
++                // Фича 478 — во время тихого цикла кнопка говорит, чем
++                // занята и сколько уже выключено; отмена доступна всегда.
++                : checking
++                    ? getLocalText.plural(
++                        "Checking servers… (%d disabled)",
++                        CoreRejectState.I.disabled.length)
++                    : getLocalText.s("Start");
++            return Semantics(
++              button: true,
++              enabled: pressable,
++              label: buttonLabel,
++              child: Material(
++                color: Colors.transparent,
++                child: InkWell(
++                  autofocus: true,
++                  borderRadius: BorderRadius.circular(18),
++                  onTap: pressable
++                      ? () {
++                          HapticService.I.onConnectTap();
++                          if (checking) {
++                            CoreRejectState.I.cancelRun();
++                          } else if (state.tunnelUp) {
++                            confirmStop(context, controller, state);
++                          } else {
++                            onStartWithAutoRefresh();
++                          }
++                        }
++                      : null,
++                  child: AnimatedContainer(
++                    duration: const Duration(milliseconds: 220),
++                    curve: Curves.easeOutCubic,
++                    padding: const EdgeInsets.symmetric(
++                        horizontal: 18, vertical: 12),
++                    decoration: BoxDecoration(
++                      gradient: pressable
++                          ? LinearGradient(
++                              begin: Alignment.topLeft,
++                              end: Alignment.bottomRight,
++                              colors: connected
++                                  ? [const Color(0xFFFF557A), const Color(0xFFB52D65)]
++                                  : [const Color(0xFFB77AFF), const Color(0xFF7541D8)],
++                            )
++                          : null,
++                      color: pressable ? null : Theme.of(context).disabledColor.withOpacity(.16),
++                      borderRadius: BorderRadius.circular(18),
++                      border: Border.all(
++                        color: pressable ? Colors.white.withOpacity(.20) : Theme.of(context).dividerColor,
++                      ),
++                      boxShadow: pressable
++                          ? [
++                              BoxShadow(
++                                color: (connected ? const Color(0xFFFF557A) : accent)
++                                    .withOpacity(.28),
++                                blurRadius: 16,
++                                offset: const Offset(0, 5),
++                              ),
++                            ]
++                          : const [],
++                    ),
++                    child: Row(
++                      mainAxisSize: MainAxisSize.min,
++                      children: [
++                        Icon(
++                          connected || checking
++                              ? Icons.stop_rounded
++                              : Icons.play_arrow_rounded,
++                          size: 20,
++                          color: pressable ? Colors.white : Theme.of(context).disabledColor,
++                        ),
++                        const SizedBox(width: 7),
++                        Text(
++                          buttonLabel,
++                          maxLines: 1,
++                          overflow: TextOverflow.ellipsis,
++                          style: TextStyle(
++                            color: pressable ? Colors.white : Theme.of(context).disabledColor,
++                            fontWeight: FontWeight.w700,
++                            letterSpacing: .2,
++                          ),
++                        ),
++                      ],
++                    ),
++                  ),
++                ),
++              ),
+             );
