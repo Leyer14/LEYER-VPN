@@ -90,6 +90,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: LEYER-VPN-android-arm64-debug-test
-          path: /tmp/leyer-source/LEYER-VPN/app/build/app/outputs/flutter-apk/app-release.apk
+          path: /tmp/leyer-source/LEYER-VPN/app/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
