@@ -141,6 +141,18 @@ class _AddServerCtaState extends State<AddServerCta>
                             'https://radarhub.top/regions/${country.code}.txt';
                         try {
                           await widget.subController.addFromInput(url);
+                          if (widget.subController.lastError != null) {
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Не удалось импортировать серверы: '
+                                  '${country.name}.',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
                           await regenerateSourcesConfig(
                             widget.subController, widget.controller,
                           );
