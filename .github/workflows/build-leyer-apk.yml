@@ -6,6 +6,7 @@ on:
       - 'LEYER-VPN-source.zip.part*'
       - '.github/workflows/build-leyer-apk.yml'
       - '.github/overlays/**'
+      - 'app/lib/**'
 
 permissions:
   contents: read
