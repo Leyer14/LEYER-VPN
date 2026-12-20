@@ -31,7 +31,7 @@ jobs:
       - name: Apply LEYER VPN home screen overlays
         run: |
           cp "$GITHUB_WORKSPACE/app/lib/screens/home/widgets/add_server_cta.dart" /tmp/leyer-source/LEYER-VPN/app/lib/screens/home/widgets/add_server_cta.dart
-          sed -i 's/^version: .*/version: 1.0.1+2/' /tmp/leyer-source/LEYER-VPN/app/pubspec.yaml
+          sed -i 's/^version: .*/version: 1.0.2+3/' /tmp/leyer-source/LEYER-VPN/app/pubspec.yaml
           echo "Building LEYER VPN version:"
           grep '^version:' /tmp/leyer-source/LEYER-VPN/app/pubspec.yaml
           cd /tmp/leyer-source/LEYER-VPN
