@@ -55,6 +55,130 @@ class _AddServerCtaState extends State<AddServerCta>
     );
   }
 
+  static const _freeCountries = <({String name, String flag, String slug})>[
+    (name: 'Австрия', flag: '🇦🇹', slug: 'austria'),
+    (name: 'Великобритания', flag: '🇬🇧', slug: 'united-kingdom'),
+    (name: 'Германия', flag: '🇩🇪', slug: 'germany'),
+    (name: 'Гонконг', flag: '🇭🇰', slug: 'hong-kong'),
+    (name: 'Испания', flag: '🇪🇸', slug: 'spain'),
+    (name: 'Италия', flag: '🇮🇹', slug: 'italy'),
+    (name: 'Литва', flag: '🇱🇹', slug: 'lithuania'),
+    (name: 'Нидерланды', flag: '🇳🇱', slug: 'netherlands'),
+    (name: 'Польша', flag: '🇵🇱', slug: 'poland'),
+    (name: 'Сингапур', flag: '🇸🇬', slug: 'singapore'),
+    (name: 'США', flag: '🇺🇸', slug: 'united-states'),
+    (name: 'Тайвань', flag: '🇹🇼', slug: 'taiwan'),
+    (name: 'Франция', flag: '🇫🇷', slug: 'france'),
+    (name: 'Швейцария', flag: '🇨🇭', slug: 'switzerland'),
+    (name: 'Южная Корея', flag: '🇰🇷', slug: 'south-korea'),
+    (name: 'Япония', flag: '🇯🇵', slug: 'japan'),
+  ];
+
+  void _openFreeServers() {
+    const violet = Color(0xFFB77AFF);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF100B18),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * 0.78,
+          child: Column(
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 42, height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 20, 20, 6),
+                child: Text(
+                  'Бесплатные серверы',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(22, 0, 22, 12),
+                child: Text(
+                  'Выберите страну. Список узлов обновляется автоматически.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70),
+                ),
+              ),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: _freeCountries.length + 1,
+                  separatorBuilder: (_, __) => const Divider(
+                    height: 1, indent: 72, color: Colors.white10,
+                  ),
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
+                      return ListTile(
+                        leading: const CircleAvatar(
+                          backgroundColor: Color(0xFF7541D8),
+                          child: Icon(Icons.add_link, color: Colors.white),
+                        ),
+                        title: const Text('Добавить свой сервер'),
+                        subtitle: const Text('Импорт ссылки или подписки'),
+                        onTap: () {
+                          Navigator.pop(sheetContext);
+                          _openSubscriptions();
+                        },
+                      );
+                    }
+                    final country = _freeCountries[index - 1];
+                    return ListTile(
+                      leading: Text(country.flag,
+                          style: const TextStyle(fontSize: 27)),
+                      title: Text(country.name,
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: const Text('Бесплатные узлы · автообновление'),
+                      trailing: const Icon(Icons.add_circle_outline,
+                          color: violet),
+                      onTap: () async {
+                        Navigator.pop(sheetContext);
+                        final url =
+                            'https://radarhub.top/by-country/${country.slug}.txt';
+                        await widget.subController.addFromInput(url);
+                        await regenerateSourcesConfig(
+                          widget.subController, widget.controller,
+                        );
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(this.context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Подписка «${country.name}» добавлена. '
+                              'Проверьте список серверов.',
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 10, 20, 16),
+                child: Text(
+                  'Бесплатные узлы сторонних операторов: возможны отключения. '
+                  'Не используйте их для банков и важных аккаунтов.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 11, color: Colors.white54),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openWarp() {
     Navigator.push(
       context,
@@ -217,7 +341,7 @@ class _AddServerCtaState extends State<AddServerCta>
                     width: double.infinity,
                     height: 60,
                     child: FilledButton.icon(
-                      onPressed: _openSubscriptions,
+                      onPressed: _openFreeServers,
                       icon: const Icon(Icons.add_rounded, size: 25),
                       label: Text(
                         getLocalText.s('Add a server'),
