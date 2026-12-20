@@ -21,6 +21,10 @@ jobs:
           cat LEYER-VPN-source.zip.part* > /tmp/LEYER-VPN-source.zip
           echo "8360badc902fa9b28a1cc51954f3fda1313accc2465a8752ad82e3cebbe9088d  /tmp/LEYER-VPN-source.zip" | sha256sum -c
           unzip -q /tmp/LEYER-VPN-source.zip -d /tmp/leyer-source
+          echo '--- APP LIB FILES ---'
+          find /tmp/leyer-source/LEYER-VPN/app/lib -maxdepth 4 -type f | sort | head -160
+          echo '--- HOME SCREEN STRINGS ---'
+          grep -RniE 'Добавить сервер|Add server|add server|WARP|backup' /tmp/leyer-source/LEYER-VPN/app/lib | head -100 || true
 
       - name: Set up Java
         uses: actions/setup-java@v5
