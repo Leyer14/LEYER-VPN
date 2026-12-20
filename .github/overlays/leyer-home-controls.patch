@@ -1,6 +1,6 @@
 --- a/app/lib/screens/home/widgets/home_controls.dart
 +++ b/app/lib/screens/home/widgets/home_controls.dart
-@@ -121,38 +121,95 @@
+@@ -121,36 +121,93 @@
              final guardActive = CoreRejectState.I.guardActive;
              final pressable =
                  checking || (!guardActive && toggleEnabled);
