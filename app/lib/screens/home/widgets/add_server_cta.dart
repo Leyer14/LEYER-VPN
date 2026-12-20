@@ -56,20 +56,14 @@ class _AddServerCtaState extends State<AddServerCta>
   }
 
   static const _freeCountries = <({String name, String flag, String slug})>[
-    (name: 'Австрия', flag: '🇦🇹', slug: 'austria'),
     (name: 'Великобритания', flag: '🇬🇧', slug: 'united-kingdom'),
     (name: 'Германия', flag: '🇩🇪', slug: 'germany'),
     (name: 'Гонконг', flag: '🇭🇰', slug: 'hong-kong'),
-    (name: 'Испания', flag: '🇪🇸', slug: 'spain'),
-    (name: 'Италия', flag: '🇮🇹', slug: 'italy'),
-    (name: 'Литва', flag: '🇱🇹', slug: 'lithuania'),
     (name: 'Нидерланды', flag: '🇳🇱', slug: 'netherlands'),
-    (name: 'Польша', flag: '🇵🇱', slug: 'poland'),
     (name: 'Сингапур', flag: '🇸🇬', slug: 'singapore'),
     (name: 'США', flag: '🇺🇸', slug: 'united-states'),
     (name: 'Тайвань', flag: '🇹🇼', slug: 'taiwan'),
     (name: 'Франция', flag: '🇫🇷', slug: 'france'),
-    (name: 'Швейцария', flag: '🇨🇭', slug: 'switzerland'),
     (name: 'Южная Корея', flag: '🇰🇷', slug: 'south-korea'),
     (name: 'Япония', flag: '🇯🇵', slug: 'japan'),
   ];
