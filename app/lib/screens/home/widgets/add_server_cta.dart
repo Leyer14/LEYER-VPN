@@ -156,7 +156,7 @@ class _AddServerCtaState extends State<AddServerCta>
                   ),
                   const SizedBox(height: 9),
                   Text(
-                    getLocalText.s('Your connection starts here'),
+                    getLocalText.s('Add a server'),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
@@ -202,26 +202,9 @@ class _AddServerCtaState extends State<AddServerCta>
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            getLocalText.s('No server selected'),
+                            getLocalText.s('Disconnected'),
                             style: theme.textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: violet.withOpacity(0.16),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            getLocalText.s('Not connected'),
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: violet,
-                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
