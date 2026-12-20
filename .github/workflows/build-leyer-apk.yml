@@ -35,9 +35,12 @@ jobs:
           repository: ${{ github.repository }}
           run-id: 50591191788
 
-      - name: Apply redesigned home screen
+      - name: Apply LEYER VPN home screen overlays
         run: |
           cp /tmp/leyer-editable/app/lib/screens/home/widgets/add_server_cta.dart /tmp/leyer-source/LEYER-VPN/app/lib/screens/home/widgets/add_server_cta.dart
+          git apply .github/overlays/leyer-home-controls.patch
+          echo '--- PATCHED CONNECT BUTTON ---'
+          grep -n -A12 'final buttonLabel' /tmp/leyer-source/LEYER-VPN/app/lib/screens/home/widgets/home_controls.dart
 
       - name: Upload unpacked source for design work
         uses: actions/upload-artifact@v4
