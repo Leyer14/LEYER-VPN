@@ -139,19 +139,31 @@ class _AddServerCtaState extends State<AddServerCta>
                         Navigator.pop(sheetContext);
                         final url =
                             'https://radarhub.top/regions/${country.code}.txt';
-                        await widget.subController.addFromInput(url);
-                        await regenerateSourcesConfig(
-                          widget.subController, widget.controller,
-                        );
-                        if (!mounted) return;
-                        ScaffoldMessenger.of(this.context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Подписка «${country.name}» добавлена. '
-                              'Проверьте список серверов.',
+                        try {
+                          await widget.subController.addFromInput(url);
+                          await regenerateSourcesConfig(
+                            widget.subController, widget.controller,
+                          );
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Подписка «${country.name}» добавлена. '
+                                'Проверьте список серверов.',
+                              ),
                             ),
-                          ),
-                        );
+                          );
+                        } catch (_) {
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Не удалось загрузить серверы: '
+                                '${country.name}. Попробуйте позже.',
+                              ),
+                            ),
+                          );
+                        }
                       },
                     );
                   },
