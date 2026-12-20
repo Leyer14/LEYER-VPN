@@ -55,7 +55,7 @@ class _AddServerCtaState extends State<AddServerCta>
     );
   }
 
-  static const _freeCountries = <({String name, String flag, String code})>[
+  static const _freeCountries = <({String name, String flag, String slug})>[
     (name: 'Великобритания', flag: '🇬🇧', slug: 'united-kingdom'),
     (name: 'Германия', flag: '🇩🇪', slug: 'germany'),
     (name: 'Гонконг', flag: '🇭🇰', slug: 'hong-kong'),
@@ -235,7 +235,6 @@ class _AddServerCtaState extends State<AddServerCta>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Brand mark and connection state.
                   AnimatedBuilder(
                     animation: _pulse,
                     builder: (context, child) {
@@ -320,9 +319,6 @@ class _AddServerCtaState extends State<AddServerCta>
                     ),
                   ),
                   SizedBox(height: dense ? 18 : 26),
-
-                  // Clear status: the connect action becomes available once a
-                  // working profile has been imported.
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(
@@ -354,7 +350,6 @@ class _AddServerCtaState extends State<AddServerCta>
                     ),
                   ),
                   SizedBox(height: dense ? 14 : 20),
-
                   SizedBox(
                     width: double.infinity,
                     height: 60,
