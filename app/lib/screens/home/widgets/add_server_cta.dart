@@ -55,17 +55,17 @@ class _AddServerCtaState extends State<AddServerCta>
     );
   }
 
-  static const _freeCountries = <({String name, String flag, String slug})>[
-    (name: 'Великобритания', flag: '🇬🇧', slug: 'united-kingdom'),
-    (name: 'Германия', flag: '🇩🇪', slug: 'germany'),
-    (name: 'Гонконг', flag: '🇭🇰', slug: 'hong-kong'),
-    (name: 'Нидерланды', flag: '🇳🇱', slug: 'netherlands'),
-    (name: 'Сингапур', flag: '🇸🇬', slug: 'singapore'),
-    (name: 'США', flag: '🇺🇸', slug: 'united-states'),
-    (name: 'Тайвань', flag: '🇹🇼', slug: 'taiwan'),
-    (name: 'Франция', flag: '🇫🇷', slug: 'france'),
-    (name: 'Южная Корея', flag: '🇰🇷', slug: 'south-korea'),
-    (name: 'Япония', flag: '🇯🇵', slug: 'japan'),
+  static const _freeCountries = <({String name, String flag, String code})>[
+    (name: 'Великобритания', flag: '🇬🇧', code: 'GB'),
+    (name: 'Германия', flag: '🇩🇪', code: 'DE'),
+    (name: 'Гонконг', flag: '🇭🇰', code: 'HK'),
+    (name: 'Нидерланды', flag: '🇳🇱', code: 'NL'),
+    (name: 'Сингапур', flag: '🇸🇬', code: 'SG'),
+    (name: 'США', flag: '🇺🇸', code: 'US'),
+    (name: 'Тайвань', flag: '🇹🇼', code: 'TW'),
+    (name: 'Франция', flag: '🇫🇷', code: 'FR'),
+    (name: 'Южная Корея', flag: '🇰🇷', code: 'KR'),
+    (name: 'Япония', flag: '🇯🇵', code: 'JP'),
   ];
 
   void _openFreeServers() {
@@ -132,13 +132,13 @@ class _AddServerCtaState extends State<AddServerCta>
                           style: const TextStyle(fontSize: 27)),
                       title: Text(country.name,
                           style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: const Text('Бесплатные узлы · автообновление'),
+                      subtitle: const Text('Рекомендуемые узлы · обновление каждые 6 ч'),
                       trailing: const Icon(Icons.add_circle_outline,
                           color: violet),
                       onTap: () async {
                         Navigator.pop(sheetContext);
                         final url =
-                            'https://radarhub.top/by-country/${country.slug}.txt';
+                            'https://radarhub.top/regions/${country.code}.txt';
                         await widget.subController.addFromInput(url);
                         await regenerateSourcesConfig(
                           widget.subController, widget.controller,
