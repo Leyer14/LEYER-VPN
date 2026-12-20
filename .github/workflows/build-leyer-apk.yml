@@ -1,4 +1,4 @@
-name: Build LEYER VPN APK
+name: Build LEYER VPN test APK
 on:
   workflow_dispatch:
   push:
@@ -7,6 +7,8 @@ on:
       - '.github/workflows/build-leyer-apk.yml'
       - '.github/overlays/**'
       - 'app/lib/**'
+      - 'app/android/**'
+      - 'app/pubspec.yaml'
 
 permissions:
   contents: read
@@ -78,44 +80,16 @@ jobs:
           cd app
           flutter pub get
 
-      - name: Configure permanent LEYER release signing
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
-        run: |
-          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::Missing ANDROID_KEYSTORE_BASE64 repository secret"; exit 1; }
-          test -n "$ANDROID_KEY_ALIAS" || { echo "::error::Missing ANDROID_KEY_ALIAS repository secret"; exit 1; }
-          test -n "$ANDROID_KEY_PASSWORD" || { echo "::error::Missing ANDROID_KEY_PASSWORD repository secret"; exit 1; }
-          test -n "$ANDROID_STORE_PASSWORD" || { echo "::error::Missing ANDROID_STORE_PASSWORD repository secret"; exit 1; }
-          cd /tmp/leyer-source/LEYER-VPN/app/android
-          # Normalize common copy/paste formatting from PowerShell or password managers.
-          KEYSTORE_B64="$(printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]"' | tr '_-' '/+')"
-          case "$(( ${#KEYSTORE_B64} % 4 ))" in
-            2) KEYSTORE_B64="${KEYSTORE_B64}==" ;;
-            3) KEYSTORE_B64="${KEYSTORE_B64}=" ;;
-          esac
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > leyer-release.jks
-          test -s leyer-release.jks || { echo "::error::Decoded keystore is empty"; exit 1; }
-          keytool -list -keystore leyer-release.jks -storepass "$ANDROID_STORE_PASSWORD" >/dev/null
-          cat > key.properties <<EOF
-          storePassword=$ANDROID_STORE_PASSWORD
-          keyPassword=$ANDROID_KEY_PASSWORD
-          keyAlias=$ANDROID_KEY_ALIAS
-          storeFile=leyer-release.jks
-          EOF
-
       - name: Build Android ARM64 APK
         working-directory: /tmp/leyer-source/LEYER-VPN/app
         env:
           LXBOX_ABI_FILTER: arm64-v8a
-        run: flutter build apk --release --target-platform android-arm64
+        run: flutter build apk --debug --target-platform android-arm64
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: LEYER-VPN-android-arm64
+          name: LEYER-VPN-android-arm64-debug-test
           path: /tmp/leyer-source/LEYER-VPN/app/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
