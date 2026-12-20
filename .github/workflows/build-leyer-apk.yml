@@ -27,18 +27,12 @@ jobs:
           echo '--- HOME SCREEN STRINGS ---'
           grep -RniE 'Добавить сервер|Add server|add server|WARP|backup' /tmp/leyer-source/LEYER-VPN/app/lib | head -100 || true
 
-      - name: Download editable Flutter source artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: LEYER-VPN-source-for-editing
-          path: /tmp/leyer-editable
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          repository: ${{ github.repository }}
-          run-id: 50591191788
-
       - name: Apply LEYER VPN home screen overlays
         run: |
-          cp /tmp/leyer-editable/app/lib/screens/home/widgets/add_server_cta.dart /tmp/leyer-source/LEYER-VPN/app/lib/screens/home/widgets/add_server_cta.dart
+          cp "$GITHUB_WORKSPACE/app/lib/screens/home/widgets/add_server_cta.dart" /tmp/leyer-source/LEYER-VPN/app/lib/screens/home/widgets/add_server_cta.dart
+          sed -i 's/^version: .*/version: 1.0.1+2/' /tmp/leyer-source/LEYER-VPN/app/pubspec.yaml
+          echo "Building LEYER VPN version:"
+          grep '^version:' /tmp/leyer-source/LEYER-VPN/app/pubspec.yaml
           cd /tmp/leyer-source/LEYER-VPN
           git apply "$GITHUB_WORKSPACE/.github/overlays/leyer-home-controls.patch"
           echo '--- PATCHED CONNECT BUTTON ---'
