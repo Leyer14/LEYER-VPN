@@ -8,7 +8,7 @@ import '../../chain_edit/chain_edit_flow.dart' show regenerateSourcesConfig;
 import '../../warp_wizard_screen.dart';
 import '../../../services/l10n/locale_controller.dart';
 
-/// Branded empty state for LEYER VPN. Existing import and WARP flows are kept.
+/// LEYER VPN branded empty state. All existing import and WARP flows are kept.
 class AddServerCta extends StatefulWidget {
   const AddServerCta({
     super.key,
@@ -63,7 +63,9 @@ class _AddServerCtaState extends State<AddServerCta>
           subController: widget.subController,
           onAdded: () async {
             await regenerateSourcesConfig(
-                widget.subController, widget.controller);
+              widget.subController,
+              widget.controller,
+            );
           },
           autoStart: true,
           onConnect: widget.controller.start,
@@ -76,140 +78,235 @@ class _AddServerCtaState extends State<AddServerCta>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final accent = cs.primary;
-    final isDark = theme.brightness == Brightness.dark;
+    const violet = Color(0xFFB77AFF);
+    const deepViolet = Color(0xFF7541D8);
+    final compact = MediaQuery.sizeOf(context).height < 760;
 
-    return LayoutBuilder(builder: (context, constraints) {
-      final compact = constraints.maxHeight < 560;
-      return Center(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(24, compact ? 12 : 24, 24, 24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              AnimatedBuilder(
-                animation: _pulse,
-                builder: (context, child) {
-                  final t = Curves.easeInOut.transform(_pulse.value);
-                  return Transform.scale(
-                    scale: 0.985 + t * 0.025,
-                    child: Container(
-                      width: compact ? 112 : 142,
-                      height: compact ? 112 : 142,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(colors: [
-                          accent.withOpacity(0.30 + t * 0.12),
-                          accent.withOpacity(0.10 + t * 0.05),
-                          accent.withOpacity(0.015),
-                        ], stops: const [0, 0.58, 1]),
-                        boxShadow: [BoxShadow(
-                          color: accent.withOpacity(0.13 + t * 0.13),
-                          blurRadius: 28 + t * 18,
-                          spreadRadius: 2 + t * 4,
-                        )],
-                      ),
-                      child: Center(child: Container(
-                        width: compact ? 76 : 96,
-                        height: compact ? 76 : 96,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: isDark ? const Color(0xFF171020) : cs.surface,
-                          border: Border.all(
-                              color: accent.withOpacity(0.65), width: 1.5),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final dense = constraints.maxHeight < 560 || compact;
+        return Center(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(22, dense ? 10 : 20, 22, 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Brand mark and connection state.
+                  AnimatedBuilder(
+                    animation: _pulse,
+                    builder: (context, child) {
+                      final t = Curves.easeInOut.transform(_pulse.value);
+                      return Transform.scale(
+                        scale: 0.985 + t * 0.018,
+                        child: Container(
+                          width: dense ? 112 : 136,
+                          height: dense ? 112 : 136,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                violet.withOpacity(0.30 + t * 0.12),
+                                violet.withOpacity(0.10 + t * 0.05),
+                                violet.withOpacity(0.01),
+                              ],
+                              stops: const [0, 0.62, 1],
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: violet.withOpacity(0.12 + t * 0.12),
+                                blurRadius: 28 + t * 16,
+                                spreadRadius: 2 + t * 3,
+                              ),
+                            ],
+                          ),
+                          child: Center(
+                            child: Container(
+                              width: dense ? 76 : 92,
+                              height: dense ? 76 : 92,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: const Color(0xFF171020),
+                                border: Border.all(
+                                  color: violet.withOpacity(0.75),
+                                  width: 1.6,
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.shield_rounded,
+                                size: 44,
+                                color: violet,
+                              ),
+                            ),
+                          ),
                         ),
-                        child: Icon(Icons.shield_outlined,
-                            size: compact ? 38 : 48, color: accent),
-                      )),
-                    ),
-                  );
-                },
-              ),
-              SizedBox(height: compact ? 18 : 28),
-              Text('LEYER VPN', textAlign: TextAlign.center,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: accent,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 3.2,
-                  )),
-              const SizedBox(height: 10),
-              Text(getLocalText.s('Your connection starts here'),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                  )),
-              const SizedBox(height: 10),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 330),
-                child: Text(
-                  getLocalText.s(
-                    'Add a server or connect a subscription to protect your connection.',
+                      );
+                    },
                   ),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: cs.onSurfaceVariant, height: 1.55),
-                ),
-              ),
-              SizedBox(height: compact ? 22 : 30),
-              SizedBox(
-                width: double.infinity,
-                height: 58,
-                child: FilledButton.icon(
-                  onPressed: _openSubscriptions,
-                  icon: const Icon(Icons.add_rounded, size: 23),
-                  label: Text(getLocalText.s('Add a server'),
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w700)),
-                  style: FilledButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18)),
-                    elevation: 0,
-                  ),
-                ),
-              ),
-              if (!widget.controller.state.tunnelUp) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: OutlinedButton.icon(
-                    onPressed: _openWarp,
-                    icon: const Icon(Icons.cloud_outlined, size: 21),
-                    label: Text(getLocalText.s('Get free WARP servers'),
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: accent,
-                      side: BorderSide(color: accent.withOpacity(0.55)),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18)),
+                  SizedBox(height: dense ? 14 : 22),
+                  Text(
+                    'LEYER VPN',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: violet,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 3.4,
                     ),
                   ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 4,
-                  children: [
-                if (widget.onReceiveFromPhone != null)
-                  TextButton.icon(
-                    onPressed: widget.onReceiveFromPhone,
-                    icon: const Icon(Icons.qr_code_2, size: 18),
-                    label: Text(getLocalText.s('Receive from phone')),
-                    style: TextButton.styleFrom(
-                        foregroundColor: cs.onSurfaceVariant),
+                  const SizedBox(height: 9),
+                  Text(
+                    getLocalText.s('Your connection starts here'),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                    ),
                   ),
-                TextButton.icon(
-                  onPressed: widget.onRestoreFromBackup,
-                  icon: const Icon(Icons.history_rounded, size: 18),
-                  label: Text(getLocalText.s('Restore from backup')),
-                  style: TextButton.styleFrom(
-                      foregroundColor: cs.onSurfaceVariant),
-                ),
-              ]),
-            ]),
+                  const SizedBox(height: 9),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 340),
+                    child: Text(
+                      getLocalText.s(
+                        'Add a server or connect a subscription to protect your connection.',
+                      ),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: cs.onSurfaceVariant,
+                        height: 1.5,
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: dense ? 18 : 26),
+
+                  // Clear status: the connect action becomes available once a
+                  // working profile has been imported.
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 13,
+                    ),
+                    decoration: BoxDecoration(
+                      color: violet.withOpacity(0.09),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: violet.withOpacity(0.24)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.radio_button_unchecked_rounded,
+                          color: violet,
+                          size: 19,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            getLocalText.s('No server selected'),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: violet.withOpacity(0.16),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            getLocalText.s('Not connected'),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: violet,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: dense ? 14 : 20),
+
+                  SizedBox(
+                    width: double.infinity,
+                    height: 60,
+                    child: FilledButton.icon(
+                      onPressed: _openSubscriptions,
+                      icon: const Icon(Icons.add_rounded, size: 25),
+                      label: Text(
+                        getLocalText.s('Add a server'),
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: deepViolet,
+                        foregroundColor: Colors.white,
+                        elevation: 5,
+                        shadowColor: violet.withOpacity(0.32),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (!widget.controller.state.tunnelUp) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 54,
+                      child: OutlinedButton.icon(
+                        onPressed: _openWarp,
+                        icon: const Icon(Icons.cloud_outlined, size: 21),
+                        label: Text(
+                          getLocalText.s('Get free WARP servers'),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: violet,
+                          side: BorderSide(color: violet.withOpacity(0.55)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 2,
+                    children: [
+                      if (widget.onReceiveFromPhone != null)
+                        TextButton.icon(
+                          onPressed: widget.onReceiveFromPhone,
+                          icon: const Icon(Icons.qr_code_2, size: 18),
+                          label: Text(getLocalText.s('Receive from phone')),
+                          style: TextButton.styleFrom(
+                            foregroundColor: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      TextButton.icon(
+                        onPressed: widget.onRestoreFromBackup,
+                        icon: const Icon(Icons.history_rounded, size: 18),
+                        label: Text(getLocalText.s('Restore from backup')),
+                        style: TextButton.styleFrom(
+                          foregroundColor: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
   }
 }
