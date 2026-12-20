@@ -5,6 +5,7 @@ on:
     paths:
       - 'LEYER-VPN-source.zip.part*'
       - '.github/workflows/build-leyer-apk.yml'
+      - '.github/overlays/**'
 
 permissions:
   contents: read
