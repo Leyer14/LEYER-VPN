@@ -31,7 +31,7 @@ jobs:
       - name: Apply LEYER VPN home screen overlays
         run: |
           cp "$GITHUB_WORKSPACE/app/lib/screens/home/widgets/add_server_cta.dart" /tmp/leyer-source/LEYER-VPN/app/lib/screens/home/widgets/add_server_cta.dart
-          sed -i 's/^version: .*/version: 1.0.2+3/' /tmp/leyer-source/LEYER-VPN/app/pubspec.yaml
+          sed -i 's/^version: .*/version: 1.0.3+4/' /tmp/leyer-source/LEYER-VPN/app/pubspec.yaml
           echo "Building LEYER VPN version:"
           grep '^version:' /tmp/leyer-source/LEYER-VPN/app/pubspec.yaml
           cd /tmp/leyer-source/LEYER-VPN
@@ -77,6 +77,26 @@ jobs:
           ./scripts/fetch-libbox.sh
           cd app
           flutter pub get
+
+      - name: Configure permanent LEYER release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::Missing ANDROID_KEYSTORE_BASE64 repository secret"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "::error::Missing ANDROID_KEY_ALIAS repository secret"; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "::error::Missing ANDROID_KEY_PASSWORD repository secret"; exit 1; }
+          test -n "$ANDROID_STORE_PASSWORD" || { echo "::error::Missing ANDROID_STORE_PASSWORD repository secret"; exit 1; }
+          cd /tmp/leyer-source/LEYER-VPN/app/android
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > leyer-release.jks
+          cat > key.properties <<EOF
+          storePassword=$ANDROID_STORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=leyer-release.jks
+          EOF
 
       - name: Build Android ARM64 APK
         working-directory: /tmp/leyer-source/LEYER-VPN/app
