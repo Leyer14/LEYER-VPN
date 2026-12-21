@@ -33,7 +33,6 @@ jobs:
       - name: Apply LEYER VPN home screen overlays
         run: |
           cp "$GITHUB_WORKSPACE/app/lib/screens/home/widgets/add_server_cta.dart" /tmp/leyer-source/LEYER-VPN/app/lib/screens/home/widgets/add_server_cta.dart
-          cp "$GITHUB_WORKSPACE/app/lib/screens/home/widgets/home_drawer.dart" /tmp/leyer-source/LEYER-VPN/app/lib/screens/home/widgets/home_drawer.dart
           cp "$GITHUB_WORKSPACE/app/lib/screens/free_server_picker_screen.dart" /tmp/leyer-source/LEYER-VPN/app/lib/screens/free_server_picker_screen.dart
           cp "$GITHUB_WORKSPACE/app/lib/screens/about_screen.dart" /tmp/leyer-source/LEYER-VPN/app/lib/screens/about_screen.dart
           python3 - <<'PY'
@@ -42,16 +41,16 @@ jobs:
           s = p.read_text()
           old = '            appBar: AppBar(\n              title: Column('
           new = """            appBar: AppBar(
-                        leading: IconButton(
-                          tooltip: 'На главный экран',
-                          icon: const Icon(Icons.home_rounded),
-                          onPressed: () async {
-                            if (await _onWillPop() && context.mounted) {
-                              Navigator.of(context).pop();
-                            }
-                          },
-                        ),
-                        title: Column("""
+              leading: IconButton(
+                tooltip: 'На главный экран',
+                icon: const Icon(Icons.home_rounded),
+                onPressed: () async {
+                  if (await _onWillPop() && context.mounted) {
+                    Navigator.of(context).pop();
+                  }
+                },
+              ),
+              title: Column("""
           if old not in s:
               raise SystemExit('SubscriptionsScreen AppBar anchor not found')
           p.write_text(s.replace(old, new, 1))
@@ -61,9 +60,7 @@ jobs:
           git apply "$GITHUB_WORKSPACE/.github/overlays/leyer-navigation.patch"
           sed -i 's/^version: .*/version: 1.0.3+5/' app/pubspec.yaml
           echo "Building LEYER VPN version:"
-          grep '^version:' /tmp/leyer-source/LEYER-VPN/app/pubspec.yaml
-          cd /tmp/leyer-source/LEYER-VPN
-          git apply "$GITHUB_WORKSPACE/.github/overlays/leyer-home-controls.patch"
+          grep '^version:' app/pubspec.yaml
           echo '--- PATCHED CONNECT BUTTON ---'
           grep -n -A12 'final buttonLabel' /tmp/leyer-source/LEYER-VPN/app/lib/screens/home/widgets/home_controls.dart
 
