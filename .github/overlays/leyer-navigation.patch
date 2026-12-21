@@ -1,14 +1,17 @@
 --- a/app/lib/screens/home/widgets/home_drawer.dart
 +++ b/app/lib/screens/home/widgets/home_drawer.dart
-@@ -14,6 +14,7 @@
- import '../../stats_screen.dart';
- import '../../subscriptions_screen.dart';
+@@ -4,6 +4,7 @@
+ import '../../../controllers/subscription_controller.dart';
+ import '../../../services/subscription/auto_updater.dart';
+ import '../../about_screen.dart';
 +import '../../free_server_picker_screen.dart';
- import '../../../services/l10n/locale_controller.dart';
-@@ -39,6 +40,16 @@
+ import '../../app_settings_screen.dart';
+ import '../../config_screen.dart';
+ import '../../debug_screen.dart';
+@@ -43,6 +44,18 @@
            children: [
              const SizedBox(height: 12),
-+            ListTile(
+             ListTile(
 +              leading: const Icon(Icons.public_rounded),
 +              title: const Text('Выбрать страну'),
 +              subtitle: const Text('Бесплатные серверы'),
@@ -20,5 +23,7 @@
 +                ),
 +              ),
 +            ),
-             ListTile(
++            ListTile(
                leading: const Icon(Icons.dns_outlined),
+               title: Text(getLocalText.s("Servers")),
+               subtitle: Text(getLocalText.s("Subscriptions & proxy")),
