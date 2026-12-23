@@ -202,8 +202,8 @@ jobs:
       );
       _addDebug(
         DebugSource.app,
-        'Wake heal probe $tag: \${result.ok ? 'reachable' : 'failed'}'
-        '\${result.ok ? ' (\${result.lastDelayValue} ms)' : ' (\${result.error})'}',
+        'Wake heal probe $tag: ${result.ok ? 'reachable' : 'failed'}'
+        '${result.ok ? ' (${result.lastDelayValue} ms)' : ' (${result.error})'}',
       );
       return result.ok;
     } catch (e) {
