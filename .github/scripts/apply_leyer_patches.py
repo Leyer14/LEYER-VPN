@@ -130,12 +130,17 @@ if field_anchor not in s:
 s = s.replace(field_anchor, field_insert, 1)
 
 method_anchor = "  Future<void> _resyncOnResume() async {"
-method_insert = """  Future<bool> _wakeHealProbe() async {
-    if (!_state.tunnelUp) return false;
+method_insert = """  Future<bool?> _wakeHealProbe() async {
+    if (!_state.tunnelUp) return null;
     final tag = _state.activeInGroup;
     if (tag == null || tag.isEmpty) {
       _addDebug(DebugSource.app, 'Wake heal skipped: no active outbound');
-      return false;
+      return null;
+    }
+    if (_state.activeModel[tag]?.type == 'block' ||
+        _state.activeModel.hasNoInternetRoute(tag)) {
+      _addDebug(DebugSource.app, 'Wake heal skipped: active outbound has no internet route');
+      return null;
     }
     try {
       final group = _state.selectedGroup;
@@ -172,7 +177,8 @@ method_insert = """  Future<bool> _wakeHealProbe() async {
       // Let Android finish re-acquiring Wi-Fi/mobile data before probing.
       await Future<void>.delayed(const Duration(milliseconds: 700));
       if (_disposed || !_state.tunnelUp || _state.busy) return;
-      if (await _wakeHealProbe()) return;
+      final initialProbe = await _wakeHealProbe();
+      if (initialProbe != false) return;
 
       if (_disposed || !_state.tunnelUp || _state.busy) return;
       _addDebug(DebugSource.app, 'Wake heal rung 1: resetNetwork');
@@ -180,10 +186,12 @@ method_insert = """  Future<bool> _wakeHealProbe() async {
       _addDebug(DebugSource.app, 'Wake heal resetNetwork → $resetOk');
       await Future<void>.delayed(const Duration(milliseconds: 1200));
       if (_disposed || !_state.tunnelUp || _state.busy) return;
-      if (await _wakeHealProbe()) {
+      final resetProbe = await _wakeHealProbe();
+      if (resetProbe == true) {
         _addDebug(DebugSource.app, 'Wake heal recovered after resetNetwork');
         return;
       }
+      if (resetProbe == null) return;
 
       if (_disposed || !_state.tunnelUp || _state.busy) return;
       _addDebug(DebugSource.app, 'Wake heal rung 2: reloadVPN');
@@ -199,10 +207,12 @@ method_insert = """  Future<bool> _wakeHealProbe() async {
       }
       await Future<void>.delayed(const Duration(milliseconds: 2500));
       if (_disposed || !_state.tunnelUp || _state.busy) return;
-      if (await _wakeHealProbe()) {
+      final reloadProbe = await _wakeHealProbe();
+      if (reloadProbe == true) {
         _addDebug(DebugSource.app, 'Wake heal recovered after reloadVPN');
         return;
       }
+      if (reloadProbe == null) return;
       if (!_disposed && _state.tunnelUp) {
         _addDebug(DebugSource.app, 'Wake heal exhausted: data path still unavailable');
         _emit(_state.copyWith(
