@@ -180,6 +180,21 @@ method_insert = """  Future<bool?> _wakeHealProbe() async {
       final initialProbe = await _wakeHealProbe();
       if (initialProbe != false) return;
 
+      // Before touching the tunnel, ask URLTest groups to move away from the
+      // failed active node when an alternate member is available.
+      final failedTag = _state.activeInGroup;
+      if (failedTag != null && failedTag.isNotEmpty) {
+        _addDebug(DebugSource.app, 'Wake heal: test alternate nodes for $failedTag');
+        await runNodeUrltest(failedTag);
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+        if (_disposed || !_state.tunnelUp || _state.busy) return;
+        final switchedProbe = await _wakeHealProbe();
+        if (switchedProbe != false) {
+          _addDebug(DebugSource.app, 'Wake heal: alternate outbound is reachable');
+          return;
+        }
+      }
+
       if (_disposed || !_state.tunnelUp || _state.busy) return;
       _addDebug(DebugSource.app, 'Wake heal rung 1: resetNetwork');
       final resetOk = await _vpn.resetNetwork();
