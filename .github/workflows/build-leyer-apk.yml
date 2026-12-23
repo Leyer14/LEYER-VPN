@@ -55,10 +55,263 @@ jobs:
               raise SystemExit('SubscriptionsScreen AppBar anchor not found')
           p.write_text(s.replace(old, new, 1))
           PY
+          python3 - <<'PY'
+          from pathlib import Path
+
+          # Consistent LEYER dark theme across every screen.
+          p = Path('/tmp/leyer-source/LEYER-VPN/app/lib/main.dart')
+          s = p.read_text()
+          old = """            scaffoldBackgroundColor: const Color(0xFF08060D),
+            canvasColor: const Color(0xFF08060D),
+            appBarTheme: const AppBarTheme(
+              backgroundColor: Color(0xFF08060D),
+              foregroundColor: Color(0xFFF7F2FF),
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+            ),
+            useMaterial3: true,"""
+          new = """            scaffoldBackgroundColor: const Color(0xFF09070F),
+            canvasColor: const Color(0xFF09070F),
+            appBarTheme: const AppBarTheme(
+              backgroundColor: Color(0xFF09070F),
+              foregroundColor: Color(0xFFF7F2FF),
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              centerTitle: false,
+            ),
+            cardTheme: CardThemeData(
+              color: const Color(0xFF15111D),
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              margin: const EdgeInsets.symmetric(vertical: 6),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: const BorderSide(color: Color(0xFF2D2538)),
+              ),
+            ),
+            dividerTheme: const DividerThemeData(
+              color: Color(0xFF2D2538),
+              thickness: 1,
+              space: 1,
+            ),
+            inputDecorationTheme: InputDecorationTheme(
+              filled: true,
+              fillColor: const Color(0xFF15111D),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 14,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(color: Color(0xFF3B304A)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(color: Color(0xFF3B304A)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(
+                  color: Color(0xFFB77AFF),
+                  width: 1.6,
+                ),
+              ),
+            ),
+            filledButtonTheme: FilledButtonThemeData(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF8F56E8),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 14,
+                ),
+                textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+            ),
+            outlinedButtonTheme: OutlinedButtonThemeData(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFE9D9FF),
+                side: const BorderSide(color: Color(0xFF5B4772)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 13,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+            ),
+            dialogTheme: DialogThemeData(
+              backgroundColor: const Color(0xFF17121F),
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+                side: const BorderSide(color: Color(0xFF30263D)),
+              ),
+            ),
+            snackBarTheme: SnackBarThemeData(
+              behavior: SnackBarBehavior.floating,
+              backgroundColor: const Color(0xFF21192C),
+              contentTextStyle: const TextStyle(color: Color(0xFFF7F2FF)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            listTileTheme: const ListTileThemeData(
+              iconColor: Color(0xFFC49AFF),
+              minVerticalPadding: 8,
+            ),
+            useMaterial3: true,"""
+          if old not in s:
+              raise SystemExit('Dark ThemeData anchor not found')
+          p.write_text(s.replace(old, new, 1))
+
+          # Wake-only recovery: probe the real data path, then escalate gently.
+          p = Path('/tmp/leyer-source/LEYER-VPN/app/lib/controllers/home_controller.dart')
+          s = p.read_text()
+          field_anchor = "  bool _inBackground = false;\n"
+          field_insert = """  bool _inBackground = false;
+
+  // Wake-only recovery: no periodic probes and no work while the app sleeps.
+  bool _wakeHealInFlight = false;
+  DateTime? _lastWakeHealAt;
+  static const _wakeHealCooldown = Duration(minutes: 5);
+
+"""
+          if field_anchor not in s:
+              raise SystemExit('HomeController background-state anchor not found')
+          s = s.replace(field_anchor, field_insert, 1)
+
+          method_anchor = "  Future<void> _resyncOnResume() async {"
+          method_insert = """  Future<bool> _wakeHealProbe() async {
+    if (!_state.tunnelUp) return false;
+    final tag = _state.activeInGroup;
+    if (tag == null || tag.isEmpty) {
+      _addDebug(DebugSource.app, 'Wake heal skipped: no active outbound');
+      return false;
+    }
+    try {
+      final group = _state.selectedGroup;
+      final result = await _cc.urlTestOutbound(
+        tag,
+        link: pingUrlFor(group),
+        timeoutMs: pingTimeoutFor(group),
+      );
+      _addDebug(
+        DebugSource.app,
+        'Wake heal probe $tag: \${result.ok ? 'reachable' : 'failed'}'
+        '\${result.ok ? ' (\${result.lastDelayValue} ms)' : ' (\${result.error})'}',
+      );
+      return result.ok;
+    } catch (e) {
+      _addDebug(DebugSource.app, 'Wake heal probe error: $e');
+      return false;
+    }
+  }
+
+  /// Event-driven recovery after the app returns to foreground. First checks
+  /// actual traffic reachability, then resets stale sockets, then reloads the
+  /// core runtime. No timer runs while the device is asleep.
+  Future<void> _wakeHealOnResume() async {
+    if (_disposed || !_state.tunnelUp || _state.busy || _wakeHealInFlight) {
+      return;
+    }
+    final now = DateTime.now();
+    final last = _lastWakeHealAt;
+    if (last != null && now.difference(last) < _wakeHealCooldown) return;
+
+    _wakeHealInFlight = true;
+    _lastWakeHealAt = now;
+    try {
+      // Let Android finish re-acquiring Wi-Fi/mobile data before probing.
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      if (_disposed || !_state.tunnelUp || _state.busy) return;
+      if (await _wakeHealProbe()) return;
+
+      if (_disposed || !_state.tunnelUp || _state.busy) return;
+      _addDebug(DebugSource.app, 'Wake heal rung 1: resetNetwork');
+      final resetOk = await _vpn.resetNetwork();
+      _addDebug(DebugSource.app, 'Wake heal resetNetwork → $resetOk');
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      if (_disposed || !_state.tunnelUp || _state.busy) return;
+      if (await _wakeHealProbe()) {
+        _addDebug(DebugSource.app, 'Wake heal recovered after resetNetwork');
+        return;
+      }
+
+      if (_disposed || !_state.tunnelUp || _state.busy) return;
+      _addDebug(DebugSource.app, 'Wake heal rung 2: reloadVPN');
+      final reloadOk = await _vpn.reloadVPN();
+      _addDebug(DebugSource.app, 'Wake heal reloadVPN → $reloadOk');
+      if (!reloadOk) {
+        if (!_disposed && _state.tunnelUp) {
+          _emit(_state.copyWith(
+            lastError: const ErrMsg(ErrKey.tunnelNotResponding),
+          ));
+        }
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 2500));
+      if (_disposed || !_state.tunnelUp || _state.busy) return;
+      if (await _wakeHealProbe()) {
+        _addDebug(DebugSource.app, 'Wake heal recovered after reloadVPN');
+        return;
+      }
+      if (!_disposed && _state.tunnelUp) {
+        _addDebug(DebugSource.app, 'Wake heal exhausted: data path still unavailable');
+        _emit(_state.copyWith(
+          lastError: const ErrMsg(ErrKey.tunnelNotResponding),
+        ));
+      }
+    } catch (e) {
+      _addDebug(DebugSource.app, 'Wake heal failed: $e');
+    } finally {
+      _wakeHealInFlight = false;
+    }
+  }
+
+  Future<void> _resyncOnResume() async {"""
+          if method_anchor not in s:
+              raise SystemExit('HomeController resume-method anchor not found')
+          s = s.replace(method_anchor, method_insert, 1)
+
+          old_resume = """    if (_state.tunnelUp) unawaited(_cc.resumeClients());
+    // §141 P0.2 — heartbeat was stopped on paused; if the tunnel is still up,"""
+          new_resume = """    if (_state.tunnelUp) {
+      try {
+        await _cc.resumeClients();
+      } catch (e) {
+        _addDebug(DebugSource.app, 'CC resume clients failed: $e');
+      }
+    }
+    // §141 P0.2 — heartbeat was stopped on paused; if the tunnel is still up,"""
+          if old_resume not in s:
+              raise SystemExit('HomeController resumeClients anchor not found')
+          s = s.replace(old_resume, new_resume, 1)
+
+          old_tail = """      _startHeartbeat();
+      unawaited(_checkHeartbeat());
+    }
+  }
+}"""
+          new_tail = """      _startHeartbeat();
+      unawaited(_checkHeartbeat());
+      unawaited(_wakeHealOnResume());
+    }
+  }
+}"""
+          if old_tail not in s:
+              raise SystemExit('HomeController resume tail anchor not found')
+          s = s.replace(old_tail, new_tail, 1)
+          p.write_text(s)
+          PY
           cd /tmp/leyer-source/LEYER-VPN
           git apply "$GITHUB_WORKSPACE/.github/overlays/leyer-home-controls.patch"
           git apply "$GITHUB_WORKSPACE/.github/overlays/leyer-navigation.patch"
-          sed -i 's/^version: .*/version: 1.0.3+5/' app/pubspec.yaml
+          sed -i 's/^version: .*/version: 1.0.4+6/' app/pubspec.yaml
           echo "Building LEYER VPN version:"
           grep '^version:' app/pubspec.yaml
           echo '--- PATCHED CONNECT BUTTON ---'
