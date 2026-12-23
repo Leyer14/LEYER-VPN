@@ -360,18 +360,21 @@ method_insert = """  Future<void> _autoConnect() async {
 
   void _openSubscriptions() {
 """
-if (!s.includes(method_anchor)) throw new Error("method anchor missing");
-s = s.replace(method_anchor, method_insert, 1);
-const animAnchor = "                  AnimatedBuilder(\n                    animation: _pulse,\n";
-const animInsert = "                  GestureDetector(\n                    behavior: HitTestBehavior.opaque,\n                    onTap: _autoConnectBusy ? null : _autoConnect,\n                    child: AnimatedBuilder(\n                      animation: _pulse,\n";
-if (!s.includes(animAnchor)) throw new Error("shield widget anchor missing");
-s = s.replace(animAnchor, animInsert, 1);
-const endAnchor = "                    },\n                  ),\n                  SizedBox(height: dense ? 14 : 22),\n";
-const endInsert = "                    },\n                    ),\n                  ),\n                  SizedBox(height: dense ? 14 : 22),\n";
-if (!s.includes(endAnchor)) throw new Error("shield widget closing anchor missing");
-s = s.replace(endAnchor, endInsert, 1);
-const shieldAnchor = "                              child: const Icon(\n                                Icons.shield_rounded,\n                                size: 44,\n                                color: violet,\n                              ),";
-const shieldInsert = """                              child: _autoConnectBusy
+if method_anchor not in s:
+    raise SystemExit("AddServerCta method anchor not found")
+s = s.replace(method_anchor, method_insert, 1)
+anim_anchor = "                  AnimatedBuilder(\n                    animation: _pulse,\n"
+anim_insert = "                  GestureDetector(\n                    behavior: HitTestBehavior.opaque,\n                    onTap: _autoConnectBusy ? null : _autoConnect,\n                    child: AnimatedBuilder(\n                      animation: _pulse,\n"
+if anim_anchor not in s:
+    raise SystemExit("AddServerCta shield widget anchor not found")
+s = s.replace(anim_anchor, anim_insert, 1)
+end_anchor = "                    },\n                  ),\n                  SizedBox(height: dense ? 14 : 22),\n"
+end_insert = "                    },\n                    ),\n                  ),\n                  SizedBox(height: dense ? 14 : 22),\n"
+if end_anchor not in s:
+    raise SystemExit("AddServerCta shield widget closing anchor not found")
+s = s.replace(end_anchor, end_insert, 1)
+shield_anchor = "                              child: const Icon(\n                                Icons.shield_rounded,\n                                size: 44,\n                                color: violet,\n                              ),"
+shield_insert = """                              child: _autoConnectBusy
                                   ? const SizedBox(
                                       width: 30,
                                       height: 30,
@@ -384,9 +387,10 @@ const shieldInsert = """                              child: _autoConnectBusy
                                       Icons.shield_rounded,
                                       size: 44,
                                       color: violet,
-                                    ),""";
-if (!s.includes(shieldAnchor)) throw new Error("shield icon anchor missing");
-s = s.replace(shieldAnchor, shieldInsert, 1);
+                                    ),"""
+if shield_anchor not in s:
+    raise SystemExit("AddServerCta shield icon anchor not found")
+s = s.replace(shield_anchor, shield_insert, 1)
 p.write_text(s)
 
 # Wake-only recovery: probe the real data path, then escalate gently.
