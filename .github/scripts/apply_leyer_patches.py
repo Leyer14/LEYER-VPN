@@ -213,6 +213,61 @@ if old not in s:
     raise SystemExit("Start flow insertion anchor not found")
 s = s.replace(old, new, 1)
 p.write_text(s)
+# Add a separately maintained, traffic-verified subscription on first connect.
+# It is refreshed hourly; a CDN mirror is tried if GitHub is blocked.
+p = ROOT / "lib/screens/home_screen.dart"
+s = p.read_text()
+start_anchor = """    if (!mounted) return;
+    // §107 гейт: pending-изменения или пересборка в полёте — сначала довести
+"""
+start_insert = """    if (!mounted) return;
+    // LEYER: load a second independently maintained server source on first tap.
+    // Nodes are published after real HTTP-through-proxy checks and refreshed hourly.
+    const autoServerSources = <String>[
+      'https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/v2ray-base64.txt',
+      'https://cdn.jsdelivr.net/gh/Au1rxx/free-vpn-subscriptions@main/output/v2ray-base64.txt',
+    ];
+    var autoSourceReady = _subController.entries.any(
+      (entry) => autoServerSources.contains(entry.list.url) && entry.list.nodes.isNotEmpty,
+    );
+    if (!autoSourceReady) {
+      for (final sourceUrl in autoServerSources) {
+        final existingIndex = _subController.entries.indexWhere((entry) => entry.list.url == sourceUrl);
+        if (existingIndex >= 0) {
+          if (_subController.entries[existingIndex].list.nodes.isNotEmpty) {
+            autoSourceReady = true;
+            break;
+          }
+          await _subController.removeAt(existingIndex);
+        }
+        final beforeCount = _subController.entries.length;
+        try {
+          await _subController.addFromInput(sourceUrl);
+          if (_subController.lastError == null &&
+              _subController.entries.length > beforeCount &&
+              _subController.entries[beforeCount].list.nodes.isNotEmpty) {
+            autoSourceReady = true;
+            AppLog.I.info('Auto-connect source loaded: $sourceUrl');
+            break;
+          }
+          AppLog.I.warning('Auto-connect source returned no usable nodes: $sourceUrl');
+        } catch (e) {
+          AppLog.I.warning('Auto-connect source failed: $sourceUrl ($e)');
+        }
+        if (_subController.entries.length > beforeCount) {
+          await _subController.removeAt(beforeCount);
+        }
+      }
+    }
+    if (!autoSourceReady) {
+      AppLog.I.warning('No new auto-connect source available; using existing sources');
+    }
+    // §107 гейт: pending-изменения или пересборка в полёте — сначала довести
+"""
+if start_anchor not in s:
+    raise SystemExit("Start flow source insertion anchor not found")
+s = s.replace(start_anchor, start_insert, 1)
+p.write_text(s)
 # Wake-only recovery: probe the real data path, then escalate gently.
 p = ROOT / "lib/controllers/home_controller.dart"
 s = p.read_text()
