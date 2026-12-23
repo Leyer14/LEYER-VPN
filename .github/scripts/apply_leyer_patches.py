@@ -231,16 +231,8 @@ if method_anchor not in s:
     raise SystemExit("HomeController resume-method anchor not found")
 s = s.replace(method_anchor, method_insert, 1)
 
-old_resume = """    if (_state.tunnelUp) unawaited(_cc.resumeClients());
-    // §141 P0.2 — heartbeat was stopped on paused; if the tunnel is still up,"""
-new_resume = """    if (_state.tunnelUp) {
-      try {
-        await _cc.resumeClients();
-      } catch (e) {
-        _addDebug(DebugSource.app, 'CC resume clients failed: $e');
-      }
-    }
-    // §141 P0.2 — heartbeat was stopped on paused; if the tunnel is still up,"""
+old_resume = "    if (_state.tunnelUp) unawaited(_cc.resumeClients());"
+new_resume = "    if (_state.tunnelUp) await _cc.resumeClients();"
 if old_resume not in s:
     raise SystemExit("HomeController resumeClients anchor not found")
 s = s.replace(old_resume, new_resume, 1)
