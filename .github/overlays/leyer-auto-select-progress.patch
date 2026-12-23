@@ -1,0 +1,36 @@
+--- a/app/lib/screens/home/widgets/home_controls.dart
++++ b/app/lib/screens/home/widgets/home_controls.dart
+@@ -122,9 +122,13 @@
+             final pressable =
+                 checking || (!guardActive && toggleEnabled);
+             final connected = state.tunnelUp;
++            final selectingServer =
++                state.pingBusy.values.any((value) => value.isNotEmpty);
+             final accent = Theme.of(context).colorScheme.primary;
+-            final buttonLabel = connected
+-                ? getLocalText.s("Stop")
++            final buttonLabel = selectingServer
++                ? getLocalText.s("Selecting server…")
++                : connected
++                    ? getLocalText.s("Stop")
+                 // Фича 478 — во время тихого цикла кнопка говорит, чем
+                 // занята и сколько уже выключено; отмена доступна всегда.
+                 : checking
+@@ -198,7 +202,7 @@
+                         child: checking
+                             ? const Icon(Icons.stop_rounded,
+                                 size: 34, color: Colors.white)
+-                            : isConnecting || isStopping
++                            : selectingServer || isConnecting || isStopping
+                                 ? const SizedBox(
+                                     width: 28,
+                                     height: 28,
+@@ -211,7 +215,7 @@
+                                   )
+                                 : Icon(
+                                     connected
+-                                        ? Icons.power_settings_new_rounded
++                                        ? Icons.stop_rounded
+                                         : Icons.power_settings_new_rounded,
+                                     size: 36,
+                                     color: pressable
