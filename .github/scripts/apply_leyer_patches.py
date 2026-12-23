@@ -113,6 +113,104 @@ if old not in s:
     raise SystemExit("Dark ThemeData anchor not found")
 p.write_text(s.replace(old, new, 1))
 
+# One-tap connect: probe the active direction and select a reachable node.
+p = ROOT / "lib/controllers/home_controller/ping_orchestration.dart"
+s = p.read_text()
+surface_anchor = "  Future<void> reloadProxies();\n"
+surface_insert = "  Future<void> reloadProxies();\n  void _applyGroups(List<CcGroup> ccGroups);\n  Future<bool> switchNode(String nodeTag);\n"
+if surface_anchor not in s:
+    raise SystemExit("PingMixin surface anchor not found")
+s = s.replace(surface_anchor, surface_insert, 1)
+method_anchor = "  /// Mass URLTest на всех нодах активной группы — параллельные\n"
+method_insert = """  /// One-tap connect helper: probe the active direction and select the
+  /// fastest outbound that actually answers the configured reachability URL.
+  Future<bool> autoSelectWorkingServer() async {
+    if (!_state.tunnelUp) return false;
+
+    // Native tunnel status may arrive before the first groups snapshot.
+    for (var attempt = 0; attempt < 12; attempt++) {
+      if (!_state.tunnelUp) return false;
+      if (_state.selectedGroup != null && _state.nodes.isNotEmpty) break;
+      try {
+        final fresh = await _cc.getGroups();
+        if (fresh != null) _applyGroups(fresh);
+      } catch (e) {
+        _addDebug(DebugSource.app, 'Auto-connect: groups pull failed: $e');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+    }
+
+    final group = _state.selectedGroup;
+    final nodes = List<String>.from(_state.nodes);
+    if (group == null || nodes.isEmpty || !_state.tunnelUp) {
+      _addDebug(DebugSource.app, 'Auto-connect: no nodes in active direction');
+      return false;
+    }
+
+    _addDebug(DebugSource.app,
+        'Auto-connect: probing \${nodes.length} nodes in $group');
+    if (_massPingRunning) cancelMassPing();
+    await runMassUrltest(order: nodes);
+
+    // Never apply probe results to a direction changed while tests were running.
+    if (!_state.tunnelUp || _state.selectedGroup != group) return false;
+    final delays = _state.delayByDirection[group] ?? const <String, int>{};
+    final working = nodes
+        .where((tag) => _state.activeModel[tag]?.type != 'block')
+        .where((tag) => !_state.activeModel.hasNoInternetRoute(tag))
+        .where((tag) => delays.containsKey(tag) && delays[tag]! >= 0)
+        .toList()
+      ..sort((a, b) => delays[a]!.compareTo(delays[b]!));
+
+    if (working.isEmpty) {
+      _addDebug(DebugSource.app,
+          'Auto-connect: no outbound passed the reachability test');
+      return false;
+    }
+
+    final best = working.first;
+    _addDebug(DebugSource.app,
+        'Auto-connect: selected $best (\${delays[best]} ms)');
+    if (_state.activeInGroup != best) {
+      final switched = await switchNode(best);
+      if (!switched) return false;
+    }
+    return _state.tunnelUp && _state.activeInGroup == best;
+  }
+
+  /// Mass URLTest на всех нодах активной группы — параллельные
+"""
+if (!s.includes(method_anchor)) throw new Error("Mass URLTest method anchor not found");
+s = s.replace(method_anchor, method_insert, 1)
+p.write_text(s)
+
+# Wire the one-tap auto-selection into the existing Start button flow.
+p = ROOT / "lib/screens/home_screen.dart"
+s = p.read_text()
+old = """    await _runWithCoreRejectGuard();
+    // §219 — inline error-snackbar удалён: он был мёртвым кодом. start()
+"""
+new = """    await _runWithCoreRejectGuard();
+    // LEYER: after starting the tunnel, test the current direction and select
+    // the fastest outbound that actually answers. Never leave a dead pool
+    // looking like a successful connection.
+    if (mounted && _controller.state.tunnelUp) {
+      final selected = await _controller.autoSelectWorkingServer();
+      if (mounted && !selected && _controller.state.tunnelUp) {
+        await _controller.stop();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Не найден рабочий сервер. Обновите список серверов и попробуйте снова.'),
+            duration: Duration(seconds: 5),
+          ));
+        }
+      }
+    }
+    // §219 — inline error-snackbar удалён: он был мёртвым кодом. start()
+"""
+if (!s.includes(old)) throw new Error("Start flow insertion anchor not found");
+s = s.replace(old, new, 1)
+
 # Wake-only recovery: probe the real data path, then escalate gently.
 p = ROOT / "lib/controllers/home_controller.dart"
 s = p.read_text()
