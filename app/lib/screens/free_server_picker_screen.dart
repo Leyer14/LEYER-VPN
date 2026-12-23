@@ -45,6 +45,36 @@ class _FreeServerPickerScreenState extends State<FreeServerPickerScreen> {
     }
   }
 
+  Future<void> addWarp() async {
+    if (loading != null) return;
+    setState(() => loading = 'warp');
+    try {
+      final account = await widget.subController.addWarp(
+        persistentKeepalive: 25,
+      );
+      if (account == null || widget.subController.lastError != null) {
+        throw StateError('WARP registration failed');
+      }
+      await regenerateSourcesConfig(widget.subController, widget.controller);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Cloudflare WARP добавлен. Выберите его в списке серверов.'),
+        ),
+      );
+      Navigator.of(context).pop();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Не удалось добавить Cloudflare WARP. Попробуйте позже.'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => loading = null);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -70,6 +100,56 @@ class _FreeServerPickerScreenState extends State<FreeServerPickerScreen> {
               SizedBox(height: 5),
               Text('Добавим серверы выбранной страны. Вы сможете вернуться сюда и сменить страну в любой момент.', style: TextStyle(color: Colors.white70, height: 1.4)),
             ]),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: cs.primaryContainer,
+                        child: Icon(Icons.cloud_rounded, color: cs.primary),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Cloudflare WARP', style: TextStyle(fontWeight: FontWeight.w800)),
+                            SizedBox(height: 3),
+                            Text('Бесплатный резервный маршрут', style: TextStyle(fontSize: 12, color: Colors.white70)),
+                          ],
+                        ),
+                      ),
+                      if (loading == 'warp')
+                        const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Если публичные серверы не подключаются, можно добавить отдельный маршрут Cloudflare WARP.',
+                    style: TextStyle(fontSize: 12, color: Colors.white70, height: 1.4),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: loading == null ? addWarp : null,
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Добавить WARP'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
           const SizedBox(height: 18),
           for (final country in countries)
