@@ -1,0 +1,172 @@
+--- a/app/lib/screens/home/widgets/home_controls.dart
++++ b/app/lib/screens/home/widgets/home_controls.dart
+@@ -132,80 +132,93 @@
+                         "Checking servers… (%d disabled)",
+                         CoreRejectState.I.disabled.length)
+                     : getLocalText.s("Start");
+-            return Semantics(
+-              button: true,
+-              enabled: pressable,
+-              label: buttonLabel,
+-              child: Material(
+-                color: Colors.transparent,
+-                child: InkWell(
+-                  autofocus: true,
+-                  borderRadius: BorderRadius.circular(18),
+-                  onTap: pressable
+-                      ? () {
+-                          HapticService.I.onConnectTap();
+-                          if (checking) {
+-                            CoreRejectState.I.cancelRun();
+-                          } else if (state.tunnelUp) {
+-                            confirmStop(context, controller, state);
+-                          } else {
+-                            onStartWithAutoRefresh();
++            return Tooltip(
++              message: buttonLabel,
++              child: Semantics(
++                button: true,
++                enabled: pressable,
++                label: buttonLabel,
++                child: Material(
++                  color: Colors.transparent,
++                  child: InkWell(
++                    autofocus: true,
++                    customBorder: const CircleBorder(),
++                    onTap: pressable
++                        ? () {
++                            HapticService.I.onConnectTap();
++                            if (checking) {
++                              CoreRejectState.I.cancelRun();
++                            } else if (state.tunnelUp) {
++                              confirmStop(context, controller, state);
++                            } else {
++                              onStartWithAutoRefresh();
++                            }
+                           }
+-                        }
+-                      : null,
+-                  child: AnimatedContainer(
+-                    duration: const Duration(milliseconds: 220),
+-                    curve: Curves.easeOutCubic,
+-                    padding: const EdgeInsets.symmetric(
+-                        horizontal: 18, vertical: 12),
+-                    decoration: BoxDecoration(
+-                      gradient: pressable
+-                          ? LinearGradient(
+-                              begin: Alignment.topLeft,
+-                              end: Alignment.bottomRight,
+-                              colors: connected
+-                                  ? [const Color(0xFFFF557A), const Color(0xFFB52D65)]
+-                                  : [const Color(0xFFB77AFF), const Color(0xFF7541D8)],
+-                            )
+-                          : null,
+-                      color: pressable ? null : Theme.of(context).disabledColor.withOpacity(.16),
+-                      borderRadius: BorderRadius.circular(18),
+-                      border: Border.all(
+-                        color: pressable ? Colors.white.withOpacity(.20) : Theme.of(context).dividerColor,
++                        : null,
++                    child: AnimatedContainer(
++                      duration: const Duration(milliseconds: 220),
++                      curve: Curves.easeOutCubic,
++                      width: 78,
++                      height: 78,
++                      decoration: BoxDecoration(
++                        shape: BoxShape.circle,
++                        gradient: pressable
++                            ? LinearGradient(
++                                begin: Alignment.topLeft,
++                                end: Alignment.bottomRight,
++                                colors: connected
++                                    ? [const Color(0xFFFF557A), const Color(0xFFB52D65)]
++                                    : [const Color(0xFFB77AFF), const Color(0xFF7541D8)],
++                              )
++                            : null,
++                        color: pressable
++                            ? null
++                            : Theme.of(context).disabledColor.withOpacity(.16),
++                        border: Border.all(
++                          color: pressable
++                              ? Colors.white.withOpacity(.24)
++                              : Theme.of(context).dividerColor,
++                          width: 1.4,
++                        ),
++                        boxShadow: pressable
++                            ? [
++                                BoxShadow(
++                                  color: (connected
++                                          ? const Color(0xFFFF557A)
++                                          : accent)
++                                      .withOpacity(.32),
++                                  blurRadius: 22,
++                                  spreadRadius: 1,
++                                  offset: const Offset(0, 5),
++                                ),
++                              ]
++                            : const [],
+                       ),
+-                      boxShadow: pressable
+-                          ? [
+-                              BoxShadow(
+-                                color: (connected ? const Color(0xFFFF557A) : accent)
+-                                    .withOpacity(.28),
+-                                blurRadius: 16,
+-                                offset: const Offset(0, 5),
+-                              ),
+-                            ]
+-                          : const [],
+-                    ),
+-                    child: Row(
+-                      mainAxisSize: MainAxisSize.min,
+-                      children: [
+-                        Icon(
+-                          connected || checking
+-                              ? Icons.stop_rounded
+-                              : Icons.play_arrow_rounded,
+-                          size: 20,
+-                          color: pressable ? Colors.white : Theme.of(context).disabledColor,
+-                        ),
+-                        const SizedBox(width: 7),
+-                        Text(
+-                          buttonLabel,
+-                          maxLines: 1,
+-                          overflow: TextOverflow.ellipsis,
+-                          style: TextStyle(
+-                            color: pressable ? Colors.white : Theme.of(context).disabledColor,
+-                            fontWeight: FontWeight.w700,
+-                            letterSpacing: .2,
+-                          ),
+-                        ),
+-                      ],
++                      child: Center(
++                        child: checking
++                            ? const Icon(Icons.stop_rounded,
++                                size: 34, color: Colors.white)
++                            : isConnecting || isStopping
++                                ? const SizedBox(
++                                    width: 28,
++                                    height: 28,
++                                    child: CircularProgressIndicator(
++                                      strokeWidth: 2.8,
++                                      valueColor: AlwaysStoppedAnimation<Color>(
++                                        Colors.white,
++                                      ),
++                                    ),
++                                  )
++                                : Icon(
++                                    connected
++                                        ? Icons.power_settings_new_rounded
++                                        : Icons.power_settings_new_rounded,
++                                    size: 36,
++                                    color: pressable
++                                        ? Colors.white
++                                        : Theme.of(context).disabledColor,
++                                  ),
++                      ),
+                     ),
+                   ),
+                 ),
+-              ),
+-            );
++              ),
++            );
