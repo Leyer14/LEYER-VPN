@@ -60,7 +60,7 @@ jobs:
           cd /tmp/leyer-source/LEYER-VPN
           git apply "$GITHUB_WORKSPACE/.github/overlays/leyer-home-controls.patch"
           git apply "$GITHUB_WORKSPACE/.github/overlays/leyer-navigation.patch"
-          sed -i 's/^version: .*/version: 1.0.4+6/' app/pubspec.yaml
+          sed -i 's/^version: .*/version: 1.0.5+7/' app/pubspec.yaml
           echo "Building LEYER VPN version:"
           grep '^version:' app/pubspec.yaml
           echo '--- PATCHED CONNECT BUTTON ---'
