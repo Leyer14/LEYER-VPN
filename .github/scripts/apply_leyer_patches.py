@@ -270,6 +270,125 @@ if start_anchor not in s:
     raise SystemExit("Start flow source insertion anchor not found")
 s = s.replace(start_anchor, start_insert, 1)
 p.write_text(s)
+# Make the shield on the no-servers landing screen the actual one-tap connect control.
+p = ROOT / "lib/screens/home/widgets/add_server_cta.dart"
+s = p.read_text()
+if "import '../../../models/server_list.dart' show SubscriptionServers;" not in s:
+    s = s.replace(
+        "import '../../../controllers/subscription_controller.dart';",
+        "import '../../../controllers/subscription_controller.dart';\nimport '../../../models/server_list.dart' show SubscriptionServers;",
+        1,
+    )
+field_anchor = "  late final AnimationController _pulse = AnimationController(\n"
+if "_autoConnectBusy" not in s:
+    s = s.replace(
+        field_anchor,
+        "  bool _autoConnectBusy = false;\n\n" + field_anchor,
+        1,
+    )
+method_anchor = "  void _openSubscriptions() {\n"
+method_insert = """  Future<void> _autoConnect() async {
+    if (_autoConnectBusy || widget.controller.state.tunnelUp) return;
+    setState(() => _autoConnectBusy = true);
+    const sources = <String>[
+      'https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/v2ray-base64.txt',
+      'https://cdn.jsdelivr.net/gh/Au1rxx/free-vpn-subscriptions@main/output/v2ray-base64.txt',
+    ];
+    try {
+      var ready = widget.subController.entries.any(
+        (entry) => entry.list is SubscriptionServers &&
+            sources.contains((entry.list as SubscriptionServers).url) &&
+            entry.list.nodes.isNotEmpty,
+      );
+      if (!ready) {
+        for (final url in sources) {
+          final existing = widget.subController.entries.indexWhere(
+            (entry) => entry.list is SubscriptionServers &&
+                (entry.list as SubscriptionServers).url == url,
+          );
+          if (existing >= 0) {
+            if (widget.subController.entries[existing].list.nodes.isNotEmpty) {
+              ready = true;
+              break;
+            }
+            await widget.subController.removeAt(existing);
+          }
+          final before = widget.subController.entries.length;
+          try {
+            await widget.subController.addFromInput(url);
+            if (widget.subController.lastError == null &&
+                widget.subController.entries.length > before &&
+                widget.subController.entries[before].list.nodes.isNotEmpty) {
+              ready = true;
+              break;
+            }
+          } catch (_) {}
+          if (widget.subController.entries.length > before) {
+            await widget.subController.removeAt(before);
+          }
+        }
+      }
+      if (!ready) {
+        throw Exception('Не удалось загрузить список серверов');
+      }
+      await regenerateSourcesConfig(widget.subController, widget.controller);
+      await widget.controller.start();
+      if (!mounted) return;
+      if (!widget.controller.state.tunnelUp) {
+        throw Exception('Не удалось запустить VPN-туннель');
+      }
+      final connected = await widget.controller.autoSelectWorkingServer();
+      if (!connected) {
+        await widget.controller.stop();
+        throw Exception('Не найден доступный сервер. Попробуйте позже.');
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('VPN подключён автоматически')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Автоподключение не удалось: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _autoConnectBusy = false);
+    }
+  }
+
+  void _openSubscriptions() {
+"""
+if (!s.includes(method_anchor)) throw new Error("method anchor missing");
+s = s.replace(method_anchor, method_insert, 1);
+const animAnchor = "                  AnimatedBuilder(\n                    animation: _pulse,\n";
+const animInsert = "                  GestureDetector(\n                    behavior: HitTestBehavior.opaque,\n                    onTap: _autoConnectBusy ? null : _autoConnect,\n                    child: AnimatedBuilder(\n                      animation: _pulse,\n";
+if (!s.includes(animAnchor)) throw new Error("shield widget anchor missing");
+s = s.replace(animAnchor, animInsert, 1);
+const endAnchor = "                    },\n                  ),\n                  SizedBox(height: dense ? 14 : 22),\n";
+const endInsert = "                    },\n                    ),\n                  ),\n                  SizedBox(height: dense ? 14 : 22),\n";
+if (!s.includes(endAnchor)) throw new Error("shield widget closing anchor missing");
+s = s.replace(endAnchor, endInsert, 1);
+const shieldAnchor = "                              child: const Icon(\n                                Icons.shield_rounded,\n                                size: 44,\n                                color: violet,\n                              ),";
+const shieldInsert = """                              child: _autoConnectBusy
+                                  ? const SizedBox(
+                                      width: 30,
+                                      height: 30,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 3,
+                                        color: violet,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.shield_rounded,
+                                      size: 44,
+                                      color: violet,
+                                    ),""";
+if (!s.includes(shieldAnchor)) throw new Error("shield icon anchor missing");
+s = s.replace(shieldAnchor, shieldInsert, 1);
+p.write_text(s)
+
 # Wake-only recovery: probe the real data path, then escalate gently.
 p = ROOT / "lib/controllers/home_controller.dart"
 s = p.read_text()
