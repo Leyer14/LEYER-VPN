@@ -116,12 +116,12 @@ p.write_text(s.replace(old, new, 1))
 # One-tap connect: probe the active direction and select a reachable node.
 p = ROOT / "lib/controllers/home_controller/ping_orchestration.dart"
 s = p.read_text()
-surface_anchor = "  Future<void> reloadProxies();\\n"
-surface_insert = "  Future<void> reloadProxies();\\n  void _applyGroups(List<CcGroup> ccGroups);\\n  Future<bool> switchNode(String nodeTag);\\n"
+surface_anchor = "  Future<void> reloadProxies();\n"
+surface_insert = "  Future<void> reloadProxies();\n  void _applyGroups(List<CcGroup> ccGroups);\n  Future<bool> switchNode(String nodeTag);\n"
 if surface_anchor not in s:
     raise SystemExit("PingMixin surface anchor not found")
 s = s.replace(surface_anchor, surface_insert, 1)
-method_anchor = "  /// Mass URLTest на всех нодах активной группы — параллельные\\n"
+method_anchor = "  /// Mass URLTest на всех нодах активной группы — параллельные\n"
 method_insert = """  /// One-tap connect helper: probe the active direction and select the
   /// fastest outbound that actually answers the configured reachability URL.
   Future<bool> autoSelectWorkingServer() async {
