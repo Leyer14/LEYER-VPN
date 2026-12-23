@@ -116,12 +116,12 @@ p.write_text(s.replace(old, new, 1))
 # One-tap connect: probe the active direction and select a reachable node.
 p = ROOT / "lib/controllers/home_controller/ping_orchestration.dart"
 s = p.read_text()
-surface_anchor = "  Future<void> reloadProxies();\n"
-surface_insert = "  Future<void> reloadProxies();\n  void _applyGroups(List<CcGroup> ccGroups);\n  Future<bool> switchNode(String nodeTag);\n"
+surface_anchor = "  Future<void> reloadProxies();\\n"
+surface_insert = "  Future<void> reloadProxies();\\n  void _applyGroups(List<CcGroup> ccGroups);\\n  Future<bool> switchNode(String nodeTag);\\n"
 if surface_anchor not in s:
     raise SystemExit("PingMixin surface anchor not found")
 s = s.replace(surface_anchor, surface_insert, 1)
-method_anchor = "  /// Mass URLTest на всех нодах активной группы — параллельные\n"
+method_anchor = "  /// Mass URLTest на всех нодах активной группы — параллельные\\n"
 method_insert = """  /// One-tap connect helper: probe the active direction and select the
   /// fastest outbound that actually answers the configured reachability URL.
   Future<bool> autoSelectWorkingServer() async {
@@ -148,7 +148,7 @@ method_insert = """  /// One-tap connect helper: probe the active direction and 
     }
 
     _addDebug(DebugSource.app,
-        'Auto-connect: probing \${nodes.length} nodes in $group');
+        'Auto-connect: probing ${nodes.length} nodes in $group');
     if (_massPingRunning) cancelMassPing();
     await runMassUrltest(order: nodes);
 
@@ -170,7 +170,7 @@ method_insert = """  /// One-tap connect helper: probe the active direction and 
 
     final best = working.first;
     _addDebug(DebugSource.app,
-        'Auto-connect: selected $best (\${delays[best]} ms)');
+        'Auto-connect: selected $best (${delays[best]} ms)');
     if (_state.activeInGroup != best) {
       final switched = await switchNode(best);
       if (!switched) return false;
@@ -180,7 +180,8 @@ method_insert = """  /// One-tap connect helper: probe the active direction and 
 
   /// Mass URLTest на всех нодах активной группы — параллельные
 """
-if (!s.includes(method_anchor)) throw new Error("Mass URLTest method anchor not found");
+if method_anchor not in s:
+    raise SystemExit("Mass URLTest method anchor not found")
 s = s.replace(method_anchor, method_insert, 1)
 p.write_text(s)
 
@@ -208,9 +209,10 @@ new = """    await _runWithCoreRejectGuard();
     }
     // §219 — inline error-snackbar удалён: он был мёртвым кодом. start()
 """
-if (!s.includes(old)) throw new Error("Start flow insertion anchor not found");
+if old not in s:
+    raise SystemExit("Start flow insertion anchor not found")
 s = s.replace(old, new, 1)
-
+p.write_text(s)
 # Wake-only recovery: probe the real data path, then escalate gently.
 p = ROOT / "lib/controllers/home_controller.dart"
 s = p.read_text()
