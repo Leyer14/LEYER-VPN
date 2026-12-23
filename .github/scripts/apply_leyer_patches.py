@@ -231,7 +231,7 @@ if method_anchor not in s:
     raise SystemExit("HomeController resume-method anchor not found")
 s = s.replace(method_anchor, method_insert, 1)
 
-old_resume = "    if (_state.tunnelUp) await _cc.resumeClients();"
+old_resume = "    if (_state.tunnelUp) unawaited(_cc.resumeClients());"
 new_resume = """    if (_state.tunnelUp) {
       try {
         await _cc.resumeClients();
