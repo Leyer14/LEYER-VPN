@@ -3,7 +3,8 @@ import '../controllers/home_controller.dart';
 import '../controllers/subscription_controller.dart';
 import 'chain_edit/chain_edit_flow.dart' show regenerateSourcesConfig;
 
-// LEYER VPN: reusable country picker, available from the main navigation.\nclass FreeServerPickerScreen extends StatefulWidget {
+// LEYER VPN: reusable country picker, available from the main navigation.
+class FreeServerPickerScreen extends StatefulWidget {
   const FreeServerPickerScreen({super.key, required this.controller, required this.subController});
   final HomeController controller;
   final SubscriptionController subController;
