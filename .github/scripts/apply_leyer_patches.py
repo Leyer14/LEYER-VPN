@@ -217,6 +217,8 @@ p.write_text(s)
 # It is refreshed hourly; a CDN mirror is tried if GitHub is blocked.
 p = ROOT / "lib/screens/home_screen.dart"
 s = p.read_text()
+if "import '../models/server_list.dart' show SubscriptionServers;" not in s:
+    s = s.replace("import '../models/home_state.dart';", "import '../models/home_state.dart';\nimport '../models/server_list.dart' show SubscriptionServers;", 1)
 start_anchor = """    if (!mounted) return;
     // §107 гейт: pending-изменения или пересборка в полёте — сначала довести
 """
@@ -228,11 +230,11 @@ start_insert = """    if (!mounted) return;
       'https://cdn.jsdelivr.net/gh/Au1rxx/free-vpn-subscriptions@main/output/v2ray-base64.txt',
     ];
     var autoSourceReady = _subController.entries.any(
-      (entry) => autoServerSources.contains(entry.list.url) && entry.list.nodes.isNotEmpty,
+      (entry) => entry.list is SubscriptionServers &&\n          autoServerSources.contains((entry.list as SubscriptionServers).url) &&\n          entry.list.nodes.isNotEmpty,
     );
     if (!autoSourceReady) {
       for (final sourceUrl in autoServerSources) {
-        final existingIndex = _subController.entries.indexWhere((entry) => entry.list.url == sourceUrl);
+        final existingIndex = _subController.entries.indexWhere((entry) => entry.list is SubscriptionServers &&\n            (entry.list as SubscriptionServers).url == sourceUrl);
         if (existingIndex >= 0) {
           if (_subController.entries[existingIndex].list.nodes.isNotEmpty) {
             autoSourceReady = true;
