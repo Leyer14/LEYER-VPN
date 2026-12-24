@@ -152,7 +152,39 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $release = Invoke-RestMethod -Headers @{ 'User-Agent' = 'LEYER-VPN-CI' } -Uri 'https://api.github.com/repos/Leadaxe/sing-box-lx/releases/latest'
-          $asset = $release.assets | Where-Object { $_.name -match 'windows-amd64\\.zip$' } | Select-Object -First 1
+          $asset = $release.assets | Where-Object { $_.name -match 'windows-amd64\.zip } | Select-Object -First 1
+          if (-not $asset) { throw 'No sing-box-lx Windows amd64 release asset found.' }
+          $bundle = 'C:\\leyer-source\\app\\build\\windows\\x64\\runner\\Release'
+          New-Item -ItemType Directory -Force -Path $bundle | Out-Null
+          $coreZip = Join-Path $env:RUNNER_TEMP 'sing-box-windows-amd64.zip'
+          Invoke-WebRequest -Headers @{ 'User-Agent' = 'LEYER-VPN-CI' } -Uri $asset.browser_download_url -OutFile $coreZip
+          $coreDir = Join-Path $env:RUNNER_TEMP 'sing-box-core'
+          Expand-Archive -Path $coreZip -DestinationPath $coreDir -Force
+          $exe = Get-ChildItem -Path $coreDir -Filter 'sing-box.exe' -Recurse | Select-Object -First 1
+          if (-not $exe) { throw 'sing-box.exe missing from release archive.' }
+          Copy-Item $exe.FullName $bundle
+          Get-ChildItem -Path $exe.DirectoryName -Filter 'libcronet.dll' -ErrorAction SilentlyContinue | Copy-Item -Destination $bundle
+          $wintunZip = Join-Path $env:RUNNER_TEMP 'wintun-0.14.1.zip'
+          Invoke-WebRequest -Uri 'https://www.wintun.net/builds/wintun-0.14.1.zip' -OutFile $wintunZip
+          $hash = (Get-FileHash $wintunZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne '07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51') { throw 'Wintun archive checksum mismatch.' }
+          $wintunDir = Join-Path $env:RUNNER_TEMP 'wintun'
+          Expand-Archive -Path $wintunZip -DestinationPath $wintunDir -Force
+          $dll = Get-ChildItem -Path $wintunDir -Filter 'wintun.dll' -Recurse | Where-Object { $_.FullName -match 'amd64' } | Select-Object -First 1
+          if (-not $dll) { throw 'AMD64 wintun.dll missing from verified archive.' }
+          Copy-Item $dll.FullName (Join-Path $bundle 'wintun.dll')
+          & (Join-Path $bundle 'sing-box.exe') version
+          if ($LASTEXITCODE -ne 0) { throw 'Bundled sing-box executable failed its version check.' }
+          Get-ChildItem $bundle | Select-Object Name,Length
+
+      - name: Upload Windows desktop bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: LEYER-VPN-windows-x64-ui-preview
+          path: C:\\leyer-source\\app\\build\\windows\\x64\\runner\\Release\\**
+          if-no-files-found: error
+          retention-days: 14
+ } | Select-Object -First 1
           if (-not $asset) { throw 'No sing-box-lx Windows amd64 release asset found.' }
           $bundle = 'C:\\leyer-source\\app\\build\\windows\\x64\\runner\\Release'
           New-Item -ItemType Directory -Force -Path $bundle | Out-Null
