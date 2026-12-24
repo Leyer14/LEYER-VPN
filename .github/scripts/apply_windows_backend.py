@@ -19,11 +19,7 @@ if 'leyer_windows_vpn.cpp' not in s:
     s = s.replace('  "flutter_window.cpp"', '  "flutter_window.cpp"\n  "leyer_windows_vpn.cpp"', 1)
     s = s.replace('target_link_libraries(\${BINARY_NAME} PRIVATE "dwmapi.lib")', 'target_link_libraries(\${BINARY_NAME} PRIVATE "dwmapi.lib" "shell32.lib" "ole32.lib")', 1)
     cmake.write_text(s, encoding='utf-8')
-manifest = runner / 'runner.exe.manifest'; s = manifest.read_text(encoding='utf-8')
-if 'requireAdministrator' not in s:
-    s = s.replace('  <compatibility xmlns=', '  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="requireAdministrator" uiAccess="false"/></requestedPrivileges></security></trustInfo>\n  <compatibility xmlns=', 1)
-    manifest.write_text(s, encoding='utf-8')
-print('Windows native lifecycle bridge injected; administrator elevation enabled.')
+print('Windows native lifecycle bridge injected; VPN core will request elevation through UAC when connecting.')
 
 # Windows does not support Android package-level split-tunnel filters.
 dart_file = root / 'lib' / 'vpn' / 'box_vpn_client.dart'
