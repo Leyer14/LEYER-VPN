@@ -137,6 +137,10 @@ jobs:
           repository: ${{ github.repository }}
           path: C:\\leyer-source
 
+      - name: Inject native Windows VPN backend
+        shell: pwsh
+        run: python "$env:GITHUB_WORKSPACE/.github/scripts/apply_windows_backend.py"
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
