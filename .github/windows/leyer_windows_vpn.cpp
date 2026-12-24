@@ -1,5 +1,6 @@
 #include "leyer_windows_vpn.h"
 #include <shlobj.h>
+#include <shellapi.h>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -42,15 +43,23 @@ bool LeyerWindowsVpn::Start(std::string* error) {
   const auto exe = std::filesystem::path(module).parent_path() / L"sing-box.exe";
   if (!std::filesystem::exists(exe)) { *error = "Не найден sing-box.exe рядом с приложением"; return false; }
   if (!std::filesystem::exists(ConfigPath())) { *error = "Сначала импортируйте конфигурацию VPN"; return false; }
-  std::wstring command = Quote(exe.wstring()) + L" run -c " + Quote(ConfigPath());
-  STARTUPINFOW si{}; si.cb = sizeof(si); PROCESS_INFORMATION pi{};
-  std::vector<wchar_t> mutable_command(command.begin(), command.end()); mutable_command.push_back(L'\0');
-  if (!CreateProcessW(exe.c_str(), mutable_command.data(), nullptr, nullptr, FALSE,
-                      CREATE_NO_WINDOW, nullptr, exe.parent_path().c_str(), &si, &pi)) {
-    *error = "Не удалось запустить sing-box.exe (Win32 error " + std::to_string(GetLastError()) + ")";
+  const std::wstring parameters = L"run -c " + Quote(ConfigPath());
+  SHELLEXECUTEINFOW launch{};
+  launch.cbSize = sizeof(launch);
+  launch.fMask = SEE_MASK_NOCLOSEPROCESS;
+  launch.lpVerb = L"runas";
+  launch.lpFile = exe.c_str();
+  launch.lpParameters = parameters.c_str();
+  launch.lpDirectory = exe.parent_path().c_str();
+  launch.nShow = SW_HIDE;
+  if (!ShellExecuteExW(&launch) || !launch.hProcess) {
+    const DWORD code = GetLastError();
+    *error = code == ERROR_CANCELLED ? "Запуск VPN отменён в окне контроля учётных записей Windows." :
+      "Не удалось запустить sing-box.exe с правами администратора (Win32 error " + std::to_string(code) + ")";
     return false;
   }
-  process_ = pi.hProcess; thread_ = pi.hThread;
+  process_ = launch.hProcess;
+  thread_ = nullptr;
   Sleep(350);
   if (!IsRunning()) { *error = "sing-box завершился при запуске. Проверьте конфигурацию и журнал."; return false; }
   status_ = "Started"; return true;
