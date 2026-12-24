@@ -29,7 +29,7 @@ print('Windows native lifecycle bridge injected; administrator elevation enabled
 dart_file = root / 'lib' / 'vpn' / 'box_vpn_client.dart'
 dart = dart_file.read_text(encoding='utf-8')
 if "import 'dart:io';" not in dart:
-    dart = dart.replace("import 'dart:convert';", "import 'dart:convert';\\nimport 'dart:io';", 1)
+    dart = dart.replace("import 'dart:convert';", "import 'dart:io';" + chr(10) + "import 'dart:convert';", 1)
 old = """  Future<bool> saveConfig(String config) async {
     final ok = await _invoke<bool>(
 """
