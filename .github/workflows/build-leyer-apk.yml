@@ -124,12 +124,14 @@ jobs:
   windows-desktop:
     name: Windows 11 desktop build (UI + VPN core runtime)
     runs-on: windows-latest
-    needs: build
     steps:
       - name: Download already-patched Flutter source
         uses: actions/download-artifact@v4
         with:
           name: LEYER-VPN-source-for-editing
+          run-id: 51537304932
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
           path: C:\\leyer-source
 
       - name: Set up Flutter
