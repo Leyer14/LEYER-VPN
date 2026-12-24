@@ -120,3 +120,60 @@ jobs:
           path: /tmp/leyer-source/LEYER-VPN/app/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+  windows-desktop:
+    name: Windows 11 desktop build (UI milestone)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source and build overlays
+        uses: actions/checkout@v4
+
+      - name: Reassemble and verify source archive
+        shell: pwsh
+        run: |
+          cmd /c 'copy /b LEYER-VPN-source.zip.part00+LEYER-VPN-source.zip.part01 C:\\LEYER-VPN-source.zip'
+          $hash = (Get-FileHash C:\\LEYER-VPN-source.zip -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne '8360badc902fa9b28a1cc51954f3fda1313accc2465a8752ad82e3cebbe9088d') { throw 'Source archive SHA256 mismatch' }
+          Expand-Archive -Path C:\\LEYER-VPN-source.zip -DestinationPath C:\\leyer-source -Force
+
+      - name: Apply LEYER source patches
+        shell: pwsh
+        run: |
+          $root = 'C:\\leyer-source\\LEYER-VPN'
+          $patchScript = Get-Content .github/scripts/apply_leyer_patches.py -Raw
+          $patchScript = $patchScript.Replace('/tmp/leyer-source/LEYER-VPN/app', 'C:/leyer-source/LEYER-VPN/app')
+          Set-Content -Path C:\\apply_leyer_patches.py -Value $patchScript -Encoding utf8
+          python C:\\apply_leyer_patches.py
+          Copy-Item app/lib/screens/home/widgets/add_server_cta.dart "$root/app/lib/screens/home/widgets/add_server_cta.dart" -Force
+          Copy-Item app/lib/screens/free_server_picker_screen.dart "$root/app/lib/screens/free_server_picker_screen.dart" -Force
+          Copy-Item app/lib/screens/about_screen.dart "$root/app/lib/screens/about_screen.dart" -Force
+          Push-Location $root
+          git apply "$env:GITHUB_WORKSPACE/.github/overlays/leyer-home-controls.patch"
+          git apply "$env:GITHUB_WORKSPACE/.github/overlays/leyer-round-button.patch"
+          git apply "$env:GITHUB_WORKSPACE/.github/overlays/leyer-auto-select-progress.patch"
+          git apply "$env:GITHUB_WORKSPACE/.github/overlays/leyer-navigation.patch"
+          (Get-Content app/pubspec.yaml) -replace '^version: .*$', 'version: 1.0.7+9' | Set-Content app/pubspec.yaml
+          Pop-Location
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.1'
+          channel: stable
+          cache: true
+
+      - name: Resolve Windows desktop dependencies
+        working-directory: C:\\leyer-source\\LEYER-VPN\\app
+        run: flutter pub get
+
+      - name: Build Windows x64 desktop
+        working-directory: C:\\leyer-source\\LEYER-VPN\\app
+        run: flutter build windows --release
+
+      - name: Upload Windows desktop bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: LEYER-VPN-windows-x64-ui-preview
+          path: C:\\leyer-source\\LEYER-VPN\\app\\build\\windows\\x64\\runner\\Release\\**
+          if-no-files-found: error
+          retention-days: 14
