@@ -24,3 +24,34 @@ if 'requireAdministrator' not in s:
     s = s.replace('  <compatibility xmlns=', '  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="requireAdministrator" uiAccess="false"/></requestedPrivileges></security></trustInfo>\n  <compatibility xmlns=', 1)
     manifest.write_text(s, encoding='utf-8')
 print('Windows native lifecycle bridge injected; administrator elevation enabled.')
+
+# Windows does not support Android package-level split-tunnel filters.
+dart_file = root / 'lib' / 'vpn' / 'box_vpn_client.dart'
+dart = dart_file.read_text(encoding='utf-8')
+if "import 'dart:io';" not in dart:
+    dart = dart.replace("import 'dart:convert';", "import 'dart:convert';\\nimport 'dart:io';", 1)
+old = """  Future<bool> saveConfig(String config) async {
+    final ok = await _invoke<bool>(
+"""
+new = """  Future<bool> saveConfig(String config) async {
+    if (Platform.isWindows) {
+      dynamic stripAndroidFilters(dynamic value) {
+        if (value is List) return value.map(stripAndroidFilters).toList();
+        if (value is Map) {
+          final result = <String, dynamic>{};
+          value.forEach((key, item) {
+            final name = key.toString();
+            if (name != 'include_package' && name != 'exclude_package') {
+              result[name] = stripAndroidFilters(item);
+            }
+          });
+          return result;
+        }
+        return value;
+      }
+      config = jsonEncode(stripAndroidFilters(jsonDecode(config)));
+    }
+    final ok = await _invoke<bool>(
+"""
+if old not in dart: raise SystemExit('saveConfig anchor missing')
+dart_file.write_text(dart.replace(old, new, 1), encoding='utf-8')
