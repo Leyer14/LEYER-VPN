@@ -122,9 +122,12 @@ jobs:
           retention-days: 14
 
   windows-desktop:
-    name: Windows 11 desktop build (UI + VPN core runtime)
+    name: Windows 11 desktop build (native VPN bridge + sing-box)
     runs-on: windows-latest
     steps:
+      - name: Checkout Windows backend overlays
+        uses: actions/checkout@v4
+
       - name: Download already-patched Flutter source
         uses: actions/download-artifact@v4
         with:
