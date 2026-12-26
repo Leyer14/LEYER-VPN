@@ -25,12 +25,12 @@ The Dart layer talks to a narrow VpnPlatform contract:
 States: disconnected, authorizing, connecting, connected, reconnecting, disconnecting, failed. connected is only emitted after native backend reports an active tunnel. A separate reachability check may show limited without falsely changing tunnel state.
 
 ### Android
-- Android 8.0+.
-- Kotlin VpnService lifecycle and foreground notification.
-- Integrate the official WireGuard Android tunnel backend (wireguard-android / GoBackend) rather than adapting Android-specific sing-box service code.
-- Use VpnService.prepare() for consent, GoBackend for tunnel lifecycle, and Android Keystore-backed encryption for stored profile material where practical.
+- Android 8.0+ (the current Android project minimum SDK is 24).
+- Keep the existing Kotlin VpnService + sing-box/libbox runtime as the single TUN owner. The app already parses WireGuard INI profiles and maps WireGuard endpoints into sing-box configuration; sing-box's WireGuard endpoint is the intended Android WireGuard data plane for this codebase.
+- Do not start a second GoBackend VpnService alongside the existing BoxVpnService: Android permits only one active VPN service per user/profile, so the two backends would conflict. A migration to the official standalone WireGuard backend would require replacing, not layering over, the current tunnel lifecycle.
+- Keep profile secrets out of logs and public registry files. Move persisted client profile material behind platform-protected storage as the storage layer is hardened.
 - Always-on / lockdown are OS-managed capabilities and depend on Android version and user settings.
-- Verify IPv4 and IPv6 routing, DNS configuration, reconnect on network changes, service teardown, and traffic counters on physical devices.
+- Still required: verify IPv4 and IPv6 routing, DNS configuration, reconnect on network changes, service teardown, and traffic counters on physical devices. Successful compilation alone does not prove a live WireGuard tunnel.
 
 ### iOS
 - iOS 15+.
@@ -70,4 +70,4 @@ A platform is not called production-ready until:
 7. tests are run on physical devices and results are recorded.
 
 ## Migration from current code
-The current repository is a Flutter client built around sing-box / libbox and contains WireGuard protocol parsing / sing-box endpoint support. That is not equivalent to a dedicated native WireGuard tunnel backend. The migration must keep the existing UI and import functionality where reusable, introduce a platform contract, then replace the Android tunnel lifecycle and add the iOS Packet Tunnel extension. The existing Windows bridge remains experimental and must not be presented as production-ready.
+The current repository is a Flutter client built around sing-box / libbox. It already parses WireGuard profiles and maps them to sing-box WireGuard endpoints, so Android should retain one VpnService owner rather than introducing a conflicting second service. The immediate work is to connect the validated server catalogue to real provisioned profiles, harden secret storage and prove traffic/DNS/routing on a physical Android device. iOS still needs a separate Packet Tunnel extension. The existing Windows bridge remains experimental and must not be presented as production-ready.
