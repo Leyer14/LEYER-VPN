@@ -21,10 +21,14 @@ class LeyerWindowsVpn {
   void HandleMethod(const MethodCall& call, std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
   std::wstring DataDir() const;
   std::wstring ConfigPath() const;
+  std::wstring RuntimeConfigPath() const;
   std::wstring LogPath() const;
   bool IsRunning();
   bool HasTunAdapter() const;
   bool CheckConfig(std::string* error);
+  bool SaveConfigSecure(const std::string& plaintext);
+  bool LoadConfigSecure(std::string* plaintext) const;
+  bool WriteRuntimeConfig(const std::string& plaintext) const;
   bool Start(std::string* error);
   void Stop();
   void StartMonitor();
