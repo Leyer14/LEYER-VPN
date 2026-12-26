@@ -11,7 +11,6 @@ def replace(path, old, new):
     text = p.read_text(encoding='utf-8')
     if old not in text: raise SystemExit(f'Patch anchor missing: {path}: {old[:80]!r}')
     p.write_text(text.replace(old, new, 1), encoding='utf-8')
-replace('flutter_window.h', '#define RUNNER_FLUTTER_WINDOW_H_', '#define RUNNER_FLUTTER_WINDOW_H_\n\n#include <winsock2.h>')
 replace('flutter_window.h', '#include "win32_window.h"', '#include "win32_window.h"\n#include "leyer_windows_vpn.h"')
 replace('flutter_window.h', 'std::unique_ptr<flutter::FlutterViewController> flutter_controller_;', 'std::unique_ptr<flutter::FlutterViewController> flutter_controller_;\n  std::unique_ptr<LeyerWindowsVpn> leyer_vpn_;')
 replace('flutter_window.cpp', 'RegisterPlugins(flutter_controller_->engine());', 'RegisterPlugins(flutter_controller_->engine());\n  leyer_vpn_ = std::make_unique<LeyerWindowsVpn>(flutter_controller_->engine()->messenger());')
