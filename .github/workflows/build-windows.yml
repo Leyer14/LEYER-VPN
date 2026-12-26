@@ -29,22 +29,19 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          python - <<'PY'
-          from pathlib import Path
-          import hashlib
-          parts = sorted(Path.cwd().glob('LEYER-VPN-source.zip.part*'))
-          if not parts:
-              raise SystemExit('Source archive parts are missing.')
-          target = Path(r'C:\leyer-source.zip')
-          with target.open('wb') as out:
-              for part in parts:
-                  out.write(part.read_bytes())
-          digest = hashlib.sha256(target.read_bytes()).hexdigest()
-          expected = '8360badc902fa9b28a1cc51954f3fda1313accc2465a8752ad82e3cebbe9088d'
-          if digest != expected:
-              raise SystemExit(f'Source archive checksum mismatch: {digest}')
-          print(f'Verified source archive: {digest}')
-          PY
+          $parts = Get-ChildItem -Path "$env:GITHUB_WORKSPACE\LEYER-VPN-source.zip.part*" -File | Sort-Object Name
+          if (-not $parts -or $parts.Count -eq 0) { throw 'Source archive parts are missing.' }
+          $stream = [System.IO.File]::Create('C:\leyer-source.zip')
+          try {
+            foreach ($part in $parts) {
+              $input = [System.IO.File]::OpenRead($part.FullName)
+              try { $input.CopyTo($stream) } finally { $input.Dispose() }
+            }
+          } finally { $stream.Dispose() }
+          $digest = (Get-FileHash 'C:\leyer-source.zip' -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expected = '8360badc902fa9b28a1cc51954f3fda1313accc2465a8752ad82e3cebbe9088d'
+          if ($digest -ne $expected) { throw "Source archive checksum mismatch: $digest" }
+          Write-Host "Verified source archive: $digest"
           if (Test-Path 'C:\leyer-source') { Remove-Item 'C:\leyer-source' -Recurse -Force }
           New-Item -ItemType Directory -Force -Path 'C:\leyer-source' | Out-Null
           Expand-Archive -Path 'C:\leyer-source.zip' -DestinationPath 'C:\leyer-source' -Force
