@@ -17,7 +17,7 @@ replace('flutter_window.cpp', 'if (flutter_controller_) {\n    flutter_controlle
 cmake = runner / 'CMakeLists.txt'; s = cmake.read_text(encoding='utf-8')
 if 'leyer_windows_vpn.cpp' not in s:
     s = s.replace('  "flutter_window.cpp"', '  "flutter_window.cpp"\n  "leyer_windows_vpn.cpp"', 1)
-    s = s.replace('target_link_libraries(\${BINARY_NAME} PRIVATE "dwmapi.lib")', 'target_link_libraries(\${BINARY_NAME} PRIVATE "dwmapi.lib" "shell32.lib" "ole32.lib" "iphlpapi.lib")', 1)
+    s = s.replace('target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")', 'target_link_libraries(\${BINARY_NAME} PRIVATE "dwmapi.lib" "shell32.lib" "ole32.lib" "iphlpapi.lib")', 1)
     cmake.write_text(s, encoding='utf-8')
 print('Windows native lifecycle bridge injected; VPN core will request elevation through UAC when connecting.')
 
@@ -61,7 +61,7 @@ new = """  Future<bool> saveConfig(String config) async {
       }
       final local = Platform.environment['LOCALAPPDATA'] ??
           Directory.systemTemp.path;
-      final logDir = Directory('$local\\LEYER VPN\\logs');
+      final logDir = Directory('$local${Platform.pathSeparator}LEYER VPN${Platform.pathSeparator}logs');
       logDir.createSync(recursive: true);
       final log = compatible['log'];
       if (log is Map) {
