@@ -4,7 +4,7 @@ The Windows client uses the Flutter desktop UI with a native Windows process bri
 
 ## What the Windows build does
 
-- Stores the imported sing-box configuration under the current Windows user's Local AppData directory.
+- Stores the imported sing-box configuration under the current Windows user's Local AppData directory, encrypted at rest with Windows DPAPI (current-user scope). A decrypted runtime copy is created only for startup validation and core launch, then deleted after the TUN adapter is active.
 - Converts the Android-generated TUN section for Windows: removes Android package filters and Android-only platform options, sets the Wintun interface name to `LEYER VPN`, enables automatic routes and strict routing, and enables outbound interface detection to avoid routing the VPN server connection back into the tunnel.
 - Validates the configuration with `sing-box check` before connecting.
 - Requests elevation through the normal Windows UAC prompt only when starting the TUN tunnel.
