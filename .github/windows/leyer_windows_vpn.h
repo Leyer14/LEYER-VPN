@@ -1,5 +1,8 @@
 #pragma once
 #include <flutter/method_channel.h>
+#include <flutter/event_channel.h>
+#include <flutter/event_sink.h>
+#include <flutter/event_stream_handler_functions.h>
 #include <flutter/standard_method_codec.h>
 #include <windows.h>
 #include <memory>
@@ -21,7 +24,10 @@ class LeyerWindowsVpn {
   bool Start(std::string* error);
   void Stop();
   std::string ReadLogTail() const;
+  void EmitStatus(const std::string& status, const std::string& reason = {});
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
+  std::unique_ptr<flutter::EventChannel<flutter::EncodableValue>> status_channel_;
+  std::unique_ptr<flutter::EventSink<flutter::EncodableValue>> status_sink_;
   HANDLE process_ = nullptr;
   std::string status_ = "Stopped";
 };
