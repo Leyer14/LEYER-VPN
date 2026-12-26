@@ -20,7 +20,8 @@ permissions:
 
 jobs:
   validate:
-    # Static checks only; the bootstrap script is never executed in CI.
+    # Static checks only; provisioning is never executed in CI.
+    # CI runs bash -n against the latest committed bootstrap script.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
