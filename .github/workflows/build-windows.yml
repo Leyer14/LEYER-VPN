@@ -1,4 +1,5 @@
 name: Build LEYER VPN for Windows 11
+# Windows x64 build pipeline; Android and iOS are intentionally excluded.
 
 on:
   workflow_dispatch:
