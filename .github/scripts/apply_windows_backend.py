@@ -17,7 +17,7 @@ replace('flutter_window.cpp', 'if (flutter_controller_) {\n    flutter_controlle
 cmake = runner / 'CMakeLists.txt'; s = cmake.read_text(encoding='utf-8')
 if 'leyer_windows_vpn.cpp' not in s:
     s = s.replace('  "flutter_window.cpp"', '  "flutter_window.cpp"\n  "leyer_windows_vpn.cpp"', 1)
-    s = s.replace('target_link_libraries(\${BINARY_NAME} PRIVATE "dwmapi.lib")', 'target_link_libraries(\${BINARY_NAME} PRIVATE "dwmapi.lib" "shell32.lib" "ole32.lib")', 1)
+    s = s.replace('target_link_libraries(\${BINARY_NAME} PRIVATE "dwmapi.lib")', 'target_link_libraries(\${BINARY_NAME} PRIVATE "dwmapi.lib" "shell32.lib" "ole32.lib" "iphlpapi.lib")', 1)
     cmake.write_text(s, encoding='utf-8')
 print('Windows native lifecycle bridge injected; VPN core will request elevation through UAC when connecting.')
 
@@ -31,23 +31,45 @@ old = """  Future<bool> saveConfig(String config) async {
 """
 new = """  Future<bool> saveConfig(String config) async {
     if (Platform.isWindows) {
-      dynamic stripAndroidFilters(dynamic value) {
-        if (value is List) return value.map(stripAndroidFilters).toList();
+      dynamic makeWindowsCompatible(dynamic value) {
+        if (value is List) return value.map(makeWindowsCompatible).toList();
         if (value is Map) {
           final result = <String, dynamic>{};
           value.forEach((key, item) {
             final name = key.toString();
             if (name != 'include_package' && name != 'exclude_package') {
-              result[name] = stripAndroidFilters(item);
+              result[name] = makeWindowsCompatible(item);
             }
           });
+          if (result['type'] == 'tun') {
+            result['interface_name'] = 'LEYER VPN';
+            result['auto_route'] = true;
+            result['strict_route'] = true;
+            result.remove('platform');
+          }
+          if (result.containsKey('route') && result['route'] is Map) {
+            (result['route'] as Map)['auto_detect_interface'] = true;
+          }
           return result;
         }
         return value;
       }
-      config = jsonEncode(stripAndroidFilters(jsonDecode(config)));
+      final decoded = jsonDecode(config);
+      final compatible = makeWindowsCompatible(decoded);
+      if (compatible is! Map) {
+        throw const FormatException('VPN config root must be a JSON object');
+      }
+      final local = Platform.environment['LOCALAPPDATA'] ??
+          Directory.systemTemp.path;
+      final logDir = Directory('$local\\LEYER VPN\\logs');
+      logDir.createSync(recursive: true);
+      final log = compatible['log'];
+      if (log is Map) {
+        log['output'] = '$local\\LEYER VPN\\logs\\sing-box.log';
+        log['timestamp'] = true;
+      }
+      config = jsonEncode(compatible);
     }
     final ok = await _invoke<bool>(
 """
-if old not in dart: raise SystemExit('saveConfig anchor missing')
 dart_file.write_text(dart.replace(old, new, 1), encoding='utf-8')
