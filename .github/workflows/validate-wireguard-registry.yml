@@ -21,7 +21,7 @@ permissions:
 jobs:
   validate:
     # Static checks only; provisioning is never executed in CI.
-    # CI runs bash -n against the latest committed bootstrap script.
+    # CI syntax-checks the bootstrap script but never provisions a server.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
