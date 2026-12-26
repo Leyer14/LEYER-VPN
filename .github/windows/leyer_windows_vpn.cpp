@@ -105,18 +105,26 @@ bool LeyerWindowsVpn::IsRunning() {
 }
 
 bool LeyerWindowsVpn::HasTunAdapter() const {
-  PMIB_IF_TABLE2 table = nullptr;
-  if (GetIfTable2(&table) != NO_ERROR || !table) return false;
-  bool found = false;
-  for (ULONG i = 0; i < table->NumEntries; ++i) {
-    const auto& row = table->Table[i];
-    if (Lower(row.Alias) == L"leyer vpn" && row.OperStatus == IfOperStatusUp) {
-      found = true;
-      break;
+  // GetAdaptersAddresses is provided by iphlpapi.h and avoids the
+  // netioapi.h / NTSTATUS SDK header conflict on some Windows runners.
+  ULONG size = 16 * 1024;
+  std::vector<BYTE> storage(size);
+  ULONG result = ERROR_BUFFER_OVERFLOW;
+  PIP_ADAPTER_ADDRESSES adapters = nullptr;
+  for (int attempt = 0; attempt < 3 && result == ERROR_BUFFER_OVERFLOW; ++attempt) {
+    adapters = reinterpret_cast<PIP_ADAPTER_ADDRESSES>(storage.data());
+    result = GetAdaptersAddresses(AF_UNSPEC, GAA_FLAG_INCLUDE_PREFIX,
+        nullptr, adapters, &size);
+    if (result == ERROR_BUFFER_OVERFLOW) storage.resize(size);
+  }
+  if (result != NO_ERROR) return false;
+  for (auto* adapter = adapters; adapter != nullptr; adapter = adapter->Next) {
+    if (adapter->FriendlyName && Lower(adapter->FriendlyName) == L"leyer vpn" &&
+        adapter->OperStatus == IfOperStatusUp) {
+      return true;
     }
   }
-  FreeMibTable(table);
-  return found;
+  return false;
 }
 
 std::string LeyerWindowsVpn::CurrentStatus() const {
