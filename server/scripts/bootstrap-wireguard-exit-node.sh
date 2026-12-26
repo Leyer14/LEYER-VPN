@@ -24,7 +24,8 @@ fi
 if [[ ! "$ENDPOINT" =~ ^[A-Za-z0-9.-]+$ ]]; then
   echo "PUBLIC_ENDPOINT must be an IPv4 address or DNS hostname (no scheme/port)." >&2; exit 2
 fi
-CITY_PATTERN='^[A-Za-z0-9][A-Za-z0-9 .-]{0,47}
+CITY_PATTERN='^[A-Za-z0-9][A-Za-z0-9 .-]*$'
+if [[ ! "$CITY" =~ $CITY_PATTERN ]]; then
   echo "CITY must use plain Latin letters, digits, spaces, dots or hyphens." >&2
   exit 2
 fi
