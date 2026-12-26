@@ -61,6 +61,27 @@ jobs:
           Copy-Item "$env:GITHUB_WORKSPACE\app\lib\screens\home\widgets\add_server_cta.dart" "$app\lib\screens\home\widgets\add_server_cta.dart" -Force
           Copy-Item "$env:GITHUB_WORKSPACE\app\lib\screens\free_server_picker_screen.dart" "$app\lib\screens\free_server_picker_screen.dart" -Force
           Copy-Item "$env:GITHUB_WORKSPACE\app\lib\screens\about_screen.dart" "$app\lib\screens\about_screen.dart" -Force
+          $env:LEYER_APP = $app
+          @'
+          from pathlib import Path
+          import os
+          p = Path(os.environ['LEYER_APP']) / 'lib' / 'screens' / 'subscriptions_screen.dart'
+          s = p.read_text(encoding='utf-8')
+          old = '            appBar: AppBar(\n              title: Column('
+          new = """            appBar: AppBar(
+                leading: IconButton(
+                  tooltip: 'На главный экран',
+                  icon: const Icon(Icons.home_rounded),
+                  onPressed: () async {
+                    if (await _onWillPop() && context.mounted) {
+                      Navigator.of(context).pop();
+                    }
+                  },
+                ),
+                title: Column("""
+          if old in s:
+              p.write_text(s.replace(old, new, 1), encoding='utf-8')
+          '@ | python -
           python "$env:GITHUB_WORKSPACE\.github\scripts\apply_leyer_patches.py" "$app"
           git -C $src apply "$env:GITHUB_WORKSPACE\.github\overlays\leyer-home-controls.patch"
           git -C $src apply "$env:GITHUB_WORKSPACE\.github\overlays\leyer-round-button.patch"
@@ -68,7 +89,7 @@ jobs:
           git -C $src apply "$env:GITHUB_WORKSPACE\.github\overlays\leyer-navigation.patch"
           python -c "from pathlib import Path; p=Path(r'C:\leyer-source\LEYER-VPN\app\pubspec.yaml'); s=p.read_text(); import re; p.write_text(re.sub(r'^version: .*$', 'version: 1.0.7+9', s, count=1, flags=re.M))"
           python "$env:GITHUB_WORKSPACE\.github\scripts\apply_wireguard_overlay.py" "$src"
-          python "$env:GITHUB_WORKSPACE\.github\scripts\apply_windows_backend.py"
+          python "$env:GITHUB_WORKSPACE\.github\scripts\apply_windows_backend.py" "$app"
 
       - name: Apply Windows desktop-only settings
         shell: pwsh
