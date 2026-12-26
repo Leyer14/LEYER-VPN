@@ -1,14 +1,38 @@
 #include "leyer_windows_vpn.h"
+#include <iphlpapi.h>
 #include <shlobj.h>
 #include <shellapi.h>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <vector>
+#include <algorithm>
+#include <cwctype>
+
+#pragma comment(lib, "iphlpapi.lib")
 
 namespace {
-std::wstring Quote(const std::wstring& s) { return L"\"" + s + L"\""; }
+std::wstring Quote(const std::wstring& value) {
+  std::wstring out = L"\"";
+  for (wchar_t ch : value) {
+    if (ch == L'"') out += L'\\';
+    out += ch;
+  }
+  out += L'"';
+  return out;
 }
+std::wstring ExePath() {
+  wchar_t module[MAX_PATH] = {};
+  const DWORD n = GetModuleFileNameW(nullptr, module, MAX_PATH);
+  if (n == 0 || n >= MAX_PATH) return L"";
+  return std::filesystem::path(module).parent_path().wstring() + L"\\sing-box.exe";
+}
+std::wstring Lower(std::wstring value) {
+  std::transform(value.begin(), value.end(), value.begin(), [](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
+  return value;
+}
+}
+
 LeyerWindowsVpn::LeyerWindowsVpn(flutter::BinaryMessenger* messenger) {
   channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       messenger, "com.leadaxe.lxbox/methods", &flutter::StandardMethodCodec::GetInstance());
@@ -17,59 +41,194 @@ LeyerWindowsVpn::LeyerWindowsVpn(flutter::BinaryMessenger* messenger) {
   });
 }
 LeyerWindowsVpn::~LeyerWindowsVpn() { Stop(); }
+
 std::wstring LeyerWindowsVpn::DataDir() const {
   PWSTR path = nullptr;
-  if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &path))) return L".";
-  std::wstring dir(path); CoTaskMemFree(path);
+  if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_CREATE, nullptr, &path))) return L".";
+  std::wstring dir(path);
+  CoTaskMemFree(path);
   dir += L"\\LEYER VPN";
-  std::filesystem::create_directories(dir);
+  std::error_code ec;
+  std::filesystem::create_directories(dir, ec);
   return dir;
 }
 std::wstring LeyerWindowsVpn::ConfigPath() const { return DataDir() + L"\\config.json"; }
+std::wstring LeyerWindowsVpn::LogPath() const { return DataDir() + L"\\sing-box.log"; }
+
 bool LeyerWindowsVpn::IsRunning() {
   if (!process_) return false;
   DWORD code = 0;
   if (!GetExitCodeProcess(process_, &code) || code != STILL_ACTIVE) {
-    CloseHandle(process_); process_ = nullptr;
-    if (thread_) { CloseHandle(thread_); thread_ = nullptr; }
-    status_ = "Stopped"; return false;
+    CloseHandle(process_);
+    process_ = nullptr;
+    status_ = "Stopped";
+    return false;
   }
   return true;
 }
+
+bool LeyerWindowsVpn::HasTunAdapter() const {
+  ULONG size = 16 * 1024;
+  std::vector<unsigned char> buffer(size);
+  ULONG result = GetAdaptersAddresses(AF_UNSPEC, GAA_FLAG_INCLUDE_PREFIX, nullptr,
+      reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data()), &size);
+  if (result == ERROR_BUFFER_OVERFLOW) {
+    buffer.resize(size);
+    result = GetAdaptersAddresses(AF_UNSPEC, GAA_FLAG_INCLUDE_PREFIX, nullptr,
+        reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data()), &size);
+  }
+  if (result != NO_ERROR) return false;
+  auto* adapter = reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data());
+  for (; adapter; adapter = adapter->Next) {
+    if (!adapter->FriendlyName) continue;
+    if (Lower(adapter->FriendlyName) == L"leyer vpn") return true;
+  }
+  return false;
+}
+
+std::string LeyerWindowsVpn::ReadLogTail() const {
+  std::ifstream in(LogPath(), std::ios::binary);
+  if (!in) return {};
+  in.seekg(0, std::ios::end);
+  const auto length = in.tellg();
+  const auto start = length > 6000 ? length - 6000 : 0;
+  in.seekg(start, std::ios::beg);
+  std::ostringstream out;
+  out << in.rdbuf();
+  return out.str();
+}
+
+bool LeyerWindowsVpn::CheckConfig(std::string* error) {
+  const auto exe = ExePath();
+  if (exe.empty() || !std::filesystem::exists(exe)) {
+    *error = "Не найден sing-box.exe рядом с приложением.";
+    return false;
+  }
+  std::ifstream config(ConfigPath(), std::ios::binary);
+  if (!config) {
+    *error = "Сначала импортируйте конфигурацию VPN.";
+    return false;
+  }
+  std::string json((std::istreambuf_iterator<char>(config)), std::istreambuf_iterator<char>());
+  std::string compact;
+  compact.reserve(json.size());
+  for (unsigned char ch : json) if (!std::isspace(ch)) compact.push_back(static_cast<char>(ch));
+  if (compact.find("\"type\":\"tun\"") == std::string::npos) {
+    *error = "Для полноценного VPN в конфигурации Windows требуется TUN-интерфейс. Режим только прокси не подходит.";
+    return false;
+  }
+
+  SECURITY_ATTRIBUTES sa{};
+  sa.nLength = sizeof(sa);
+  sa.bInheritHandle = TRUE;
+  HANDLE readPipe = nullptr, writePipe = nullptr;
+  if (!CreatePipe(&readPipe, &writePipe, &sa, 0)) {
+    *error = "Не удалось подготовить проверку конфигурации.";
+    return false;
+  }
+  SetHandleInformation(readPipe, HANDLE_FLAG_INHERIT, 0);
+  STARTUPINFOW startup{};
+  startup.cb = sizeof(startup);
+  startup.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
+  startup.wShowWindow = SW_HIDE;
+  startup.hStdOutput = writePipe;
+  startup.hStdError = writePipe;
+  startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+  std::wstring command = Quote(exe) + L" check -c " + Quote(ConfigPath());
+  std::vector<wchar_t> mutableCommand(command.begin(), command.end());
+  mutableCommand.push_back(L'\0');
+  PROCESS_INFORMATION info{};
+  const auto workingDir = std::filesystem::path(exe).parent_path().wstring();
+  const BOOL created = CreateProcessW(exe.c_str(), mutableCommand.data(), nullptr, nullptr,
+      TRUE, CREATE_NO_WINDOW, nullptr, workingDir.c_str(), &startup, &info);
+  CloseHandle(writePipe);
+  if (!created) {
+    CloseHandle(readPipe);
+    *error = "Не удалось проверить конфигурацию sing-box (Win32 " + std::to_string(GetLastError()) + ").";
+    return false;
+  }
+  std::string output;
+  char chunk[1024];
+  DWORD read = 0;
+  while (ReadFile(readPipe, chunk, sizeof(chunk), &read, nullptr) && read > 0) {
+    if (output.size() < 12000) output.append(chunk, read);
+  }
+  CloseHandle(readPipe);
+  WaitForSingleObject(info.hProcess, 15000);
+  DWORD exitCode = 1;
+  GetExitCodeProcess(info.hProcess, &exitCode);
+  CloseHandle(info.hThread);
+  CloseHandle(info.hProcess);
+  if (exitCode != 0) {
+    *error = "Конфигурация VPN не прошла проверку sing-box. " + output;
+    return false;
+  }
+  return true;
+}
+
 bool LeyerWindowsVpn::Start(std::string* error) {
-  if (IsRunning()) return true;
-  wchar_t module[MAX_PATH] = {};
-  GetModuleFileNameW(nullptr, module, MAX_PATH);
-  const auto exe = std::filesystem::path(module).parent_path() / L"sing-box.exe";
-  if (!std::filesystem::exists(exe)) { *error = "Не найден sing-box.exe рядом с приложением"; return false; }
-  if (!std::filesystem::exists(ConfigPath())) { *error = "Сначала импортируйте конфигурацию VPN"; return false; }
-  const std::wstring parameters = L"run -c " + Quote(ConfigPath());
+  if (IsRunning() && HasTunAdapter()) return true;
+  if (IsRunning()) Stop();
+  std::string checkError;
+  if (!CheckConfig(&checkError)) { *error = checkError; return false; }
+  const auto exe = ExePath();
+  const auto workingDir = std::filesystem::path(exe).parent_path().wstring();
+  const std::wstring parameters = L"run -c " + Quote(ConfigPath()) + L" -D " + Quote(DataDir());
   SHELLEXECUTEINFOW launch{};
   launch.cbSize = sizeof(launch);
   launch.fMask = SEE_MASK_NOCLOSEPROCESS;
   launch.lpVerb = L"runas";
   launch.lpFile = exe.c_str();
   launch.lpParameters = parameters.c_str();
-  launch.lpDirectory = exe.parent_path().c_str();
+  launch.lpDirectory = workingDir.c_str();
   launch.nShow = SW_HIDE;
   if (!ShellExecuteExW(&launch) || !launch.hProcess) {
     const DWORD code = GetLastError();
-    *error = code == ERROR_CANCELLED ? "Запуск VPN отменён в окне контроля учётных записей Windows." :
-      "Не удалось запустить sing-box.exe с правами администратора (Win32 error " + std::to_string(code) + ")";
+    *error = code == ERROR_CANCELLED
+        ? "Запуск отменён в окне контроля учётных записей Windows."
+        : "Не удалось запустить VPN с правами администратора (Win32 " + std::to_string(code) + ").";
     return false;
   }
   process_ = launch.hProcess;
-  thread_ = nullptr;
-  Sleep(350);
-  if (!IsRunning()) { *error = "sing-box завершился при запуске. Проверьте конфигурацию и журнал."; return false; }
-  status_ = "Started"; return true;
+  status_ = "Starting";
+  // Do not report Connected until the configured Wintun adapter exists.
+  for (int i = 0; i < 150; ++i) {
+    if (!IsRunning()) {
+      *error = "sing-box завершился во время запуска. " + ReadLogTail();
+      return false;
+    }
+    if (HasTunAdapter()) {
+      status_ = "Started";
+      return true;
+    }
+    Sleep(100);
+  }
+  *error = "sing-box запущен, но сетевой адаптер LEYER VPN не появился. " + ReadLogTail();
+  Stop();
+  return false;
 }
+
 void LeyerWindowsVpn::Stop() {
-  if (IsRunning()) { TerminateProcess(process_, 0); WaitForSingleObject(process_, 5000); }
-  if (process_) { CloseHandle(process_); process_ = nullptr; }
-  if (thread_) { CloseHandle(thread_); thread_ = nullptr; }
+  if (process_) {
+    if (IsRunning()) {
+      // Request graceful shutdown from the child console before force cleanup.
+      if (AttachConsole(GetProcessId(process_))) {
+        SetConsoleCtrlHandler(nullptr, TRUE);
+        GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, 0);
+        FreeConsole();
+        SetConsoleCtrlHandler(nullptr, FALSE);
+      }
+      if (WaitForSingleObject(process_, 5000) == WAIT_TIMEOUT) {
+        TerminateProcess(process_, 1);
+        WaitForSingleObject(process_, 5000);
+      }
+    }
+    CloseHandle(process_);
+    process_ = nullptr;
+  }
   status_ = "Stopped";
 }
+
 void LeyerWindowsVpn::HandleMethod(const MethodCall& call,
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
   const auto& method = call.method_name();
@@ -77,35 +236,61 @@ void LeyerWindowsVpn::HandleMethod(const MethodCall& call,
     const auto* args = std::get_if<flutter::EncodableMap>(call.arguments());
     if (!args) { result->Success(flutter::EncodableValue(false)); return; }
     auto it = args->find(flutter::EncodableValue("config"));
-    if (it == args->end() || !std::holds_alternative<std::string>(it->second)) { result->Success(flutter::EncodableValue(false)); return; }
-    std::ofstream out(ConfigPath(), std::ios::binary | std::ios::trunc);
-    out << std::get<std::string>(it->second); out.close();
-    result->Success(flutter::EncodableValue(static_cast<bool>(out))); return;
+    if (it == args->end() || !std::holds_alternative<std::string>(it->second)) {
+      result->Success(flutter::EncodableValue(false)); return;
+    }
+    const auto path = ConfigPath();
+    const auto temp = path + L".tmp";
+    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+    out << std::get<std::string>(it->second);
+    out.close();
+    const bool saved = static_cast<bool>(out) && MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    if (!saved) DeleteFileW(temp.c_str());
+    result->Success(flutter::EncodableValue(saved));
+    return;
   }
   if (method == "getConfig") {
-    std::ifstream in(ConfigPath(), std::ios::binary); std::stringstream s; s << in.rdbuf();
-    result->Success(flutter::EncodableValue(in.good() || in.eof() ? s.str() : "{}")); return;
+    std::ifstream in(ConfigPath(), std::ios::binary);
+    std::stringstream s;
+    if (in) s << in.rdbuf();
+    result->Success(flutter::EncodableValue(in || in.eof() ? s.str() : "{}"));
+    return;
   }
-  if (method == "getFilesDir") { result->Success(flutter::EncodableValue(std::string("%LOCALAPPDATA%\\LEYER VPN"))); return; }
+  if (method == "getFilesDir") {
+    result->Success(flutter::EncodableValue(std::string("%LOCALAPPDATA%\\LEYER VPN")));
+    return;
+  }
   if (method == "startVPN" || method == "startVpnHeadless") {
-    std::string error; bool ok = Start(&error);
+    std::string error;
+    const bool ok = Start(&error);
     if (method == "startVpnHeadless") {
       flutter::EncodableMap value;
       value[flutter::EncodableValue("started")] = flutter::EncodableValue(ok);
       value[flutter::EncodableValue("needs_consent")] = flutter::EncodableValue(false);
-      result->Success(flutter::EncodableValue(value)); return;
+      if (!ok) value[flutter::EncodableValue("error")] = flutter::EncodableValue(error);
+      result->Success(flutter::EncodableValue(value));
+      return;
     }
     if (!ok) result->Error("VPN_START_FAILED", error);
     else result->Success(flutter::EncodableValue(true));
     return;
   }
-  if (method == "stopVPN" || method == "forceStopVPN") { Stop(); result->Success(flutter::EncodableValue(true)); return; }
-  if (method == "getVpnStatus") {
-    flutter::EncodableMap value;
-    value[flutter::EncodableValue("status")] = flutter::EncodableValue(IsRunning() ? "Started" : "Stopped");
-    value[flutter::EncodableValue("revoked")] = flutter::EncodableValue(false);
-    result->Success(flutter::EncodableValue(value)); return;
+  if (method == "stopVPN" || method == "forceStopVPN") {
+    Stop();
+    result->Success(flutter::EncodableValue(true));
+    return;
   }
-  if (method == "isConfigFromOtherVersion" || method == "takeStartAfterRebuild") { result->Success(flutter::EncodableValue(false)); return; }
+  if (method == "getVpnStatus") {
+    const bool active = IsRunning() && HasTunAdapter();
+    flutter::EncodableMap value;
+    value[flutter::EncodableValue("status")] = flutter::EncodableValue(active ? "Started" : "Stopped");
+    value[flutter::EncodableValue("revoked")] = flutter::EncodableValue(false);
+    result->Success(flutter::EncodableValue(value));
+    return;
+  }
+  if (method == "isConfigFromOtherVersion" || method == "takeStartAfterRebuild") {
+    result->Success(flutter::EncodableValue(false));
+    return;
+  }
   result->NotImplemented();
 }
