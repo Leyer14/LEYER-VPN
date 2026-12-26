@@ -32,6 +32,9 @@ std::wstring Lower(std::wstring value) {
   std::transform(value.begin(), value.end(), value.begin(), [](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
   return value;
 }
+BOOL WINAPI IgnoreConsoleSignal(DWORD signal) {
+  return signal == CTRL_BREAK_EVENT || signal == CTRL_C_EVENT;
+}
 }
 
 LeyerWindowsVpn::LeyerWindowsVpn(flutter::BinaryMessenger* messenger) {
@@ -167,7 +170,9 @@ bool LeyerWindowsVpn::CheckConfig(std::string* error) {
   startup.wShowWindow = SW_HIDE;
   startup.hStdOutput = writePipe;
   startup.hStdError = writePipe;
-  startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+  HANDLE nullInput = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+      &sa, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  startup.hStdInput = nullInput;
   std::wstring command = Quote(exe) + L" check -c " + Quote(ConfigPath());
   std::vector<wchar_t> mutableCommand(command.begin(), command.end());
   mutableCommand.push_back(L'\0');
@@ -176,6 +181,7 @@ bool LeyerWindowsVpn::CheckConfig(std::string* error) {
   const BOOL created = CreateProcessW(exe.c_str(), mutableCommand.data(), nullptr, nullptr,
       TRUE, CREATE_NO_WINDOW, nullptr, workingDir.c_str(), &startup, &info);
   CloseHandle(writePipe);
+  if (nullInput != INVALID_HANDLE_VALUE) CloseHandle(nullInput);
   if (!created) {
     CloseHandle(readPipe);
     *error = "Не удалось проверить конфигурацию sing-box (Win32 " + std::to_string(GetLastError()) + ").";
@@ -188,8 +194,16 @@ bool LeyerWindowsVpn::CheckConfig(std::string* error) {
     if (output.size() < 12000) output.append(chunk, read);
   }
   CloseHandle(readPipe);
-  WaitForSingleObject(info.hProcess, 15000);
+  const DWORD waitResult = WaitForSingleObject(info.hProcess, 15000);
   DWORD exitCode = 1;
+  if (waitResult == WAIT_TIMEOUT) {
+    TerminateProcess(info.hProcess, 1);
+    WaitForSingleObject(info.hProcess, 5000);
+    CloseHandle(info.hThread);
+    CloseHandle(info.hProcess);
+    *error = "Проверка конфигурации sing-box превысила лимит времени.";
+    return false;
+  }
   GetExitCodeProcess(info.hProcess, &exitCode);
   CloseHandle(info.hThread);
   CloseHandle(info.hProcess);
@@ -259,10 +273,10 @@ void LeyerWindowsVpn::Stop() {
     if (IsRunning()) {
       // Request graceful shutdown from the child console before force cleanup.
       if (AttachConsole(GetProcessId(process_))) {
-        SetConsoleCtrlHandler(nullptr, TRUE);
+        SetConsoleCtrlHandler(IgnoreConsoleSignal, TRUE);
         GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, 0);
         FreeConsole();
-        SetConsoleCtrlHandler(nullptr, FALSE);
+        SetConsoleCtrlHandler(IgnoreConsoleSignal, FALSE);
       }
       if (WaitForSingleObject(process_, 5000) == WAIT_TIMEOUT) {
         TerminateProcess(process_, 1);
