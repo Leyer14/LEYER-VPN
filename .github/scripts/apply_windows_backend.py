@@ -1,6 +1,7 @@
 from pathlib import Path
 import shutil
-root = Path(r'C:\leyer-source\app')
+import sys
+root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(r'C:\leyer-source\app')
 runner = root / 'windows' / 'runner'
 overlay = Path(__file__).resolve().parents[1] / 'windows'
 for name in ('leyer_windows_vpn.h', 'leyer_windows_vpn.cpp'):
