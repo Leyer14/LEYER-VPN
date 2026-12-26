@@ -394,10 +394,59 @@ if shield_anchor not in s:
 s = s.replace(shield_anchor, shield_insert, 1)
 p.write_text(s)
 
+# Windows one-tap connect has no libbox CommandClient bridge: verify the
+# actual default-route egress directly through the active Wintun tunnel.
+p = ROOT / "lib/controllers/home_controller.dart"
+s = p.read_text()
+if "import 'dart:io';" not in s:
+    s = s.replace("import 'dart:convert';", "import 'dart:io';\\nimport 'dart:convert';", 1)
+p.write_text(s)
+
+p = ROOT / "lib/controllers/home_controller/ping_orchestration.dart"
+s = p.read_text()
+win_anchor = "  Future<bool> autoSelectWorkingServer() async {\\n    if (!_state.tunnelUp) return false;\\n"
+win_insert = """  Future<bool> autoSelectWorkingServer() async {
+    if (!_state.tunnelUp) return false;
+    if (Platform.isWindows) {
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 8);
+      try {
+        final request = await client
+            .getUrl(Uri.parse('https://api.ipify.org'))
+            .timeout(const Duration(seconds: 8));
+        request.headers.set('Cache-Control', 'no-cache');
+        final response = await request.close().timeout(
+              const Duration(seconds: 8),
+            );
+        final body = await utf8.decoder.bind(response).join().timeout(
+              const Duration(seconds: 5),
+            );
+        final exitIp = InternetAddress.tryParse(body.trim());
+        if (response.statusCode == 200 && exitIp != null) {
+          _addDebug(DebugSource.app,
+              'Windows VPN egress verified: ${exitIp.address}');
+          return _state.tunnelUp;
+        }
+        _addDebug(DebugSource.app,
+            'Windows VPN egress check failed: HTTP ${response.statusCode}');
+        return false;
+      } catch (e) {
+        _addDebug(DebugSource.app, 'Windows VPN egress check failed: $e');
+        return false;
+      } finally {
+        client.close(force: true);
+      }
+    }
+"""
+if win_anchor not in s:
+    raise SystemExit("Windows egress probe insertion anchor not found")
+s = s.replace(win_anchor, win_insert, 1)
+p.write_text(s)
+
 # Wake-only recovery: probe the real data path, then escalate gently.
 p = ROOT / "lib/controllers/home_controller.dart"
 s = p.read_text()
-field_anchor = "  bool _inBackground = false;\n"
+field_anchor = "  bool _inBackground = false;\\n"
 field_insert = """  bool _inBackground = false;
 
   // Wake-only recovery: no periodic probes and no work while the app sleeps.
