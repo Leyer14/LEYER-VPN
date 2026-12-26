@@ -4,7 +4,7 @@
 #define MyAppExeName "lxbox.exe"
 
 [Setup]
-AppId={{8F9D8F45-9E1E-4E3D-A75A-LEYERVPN1107}
+AppId={{8F9D8F45-9E1E-4E3D-A75A-1E7E7E110701}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
