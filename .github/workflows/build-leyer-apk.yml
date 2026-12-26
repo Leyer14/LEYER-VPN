@@ -1,17 +1,6 @@
-name: Build LEYER VPN test APK
+name: Legacy mobile build (manual only)
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'LEYER-VPN-source.zip.part*'
-      - '.github/workflows/build-leyer-apk.yml'
-      - '.github/overlays/**'
-      - '.github/scripts/**'
-      - 'app/lib/**'
-      - 'app/test/**'
-      - 'servers/**'
-      - 'app/android/**'
-      - 'app/pubspec.yaml'
 
 permissions:
   contents: read
