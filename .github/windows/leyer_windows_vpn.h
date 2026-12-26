@@ -33,7 +33,6 @@ class LeyerWindowsVpn {
   void EmitStatus(const std::string& status, const std::string& reason = {});
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
   std::unique_ptr<flutter::EventChannel<flutter::EncodableValue>> status_channel_;
-  std::unique_ptr<flutter::EventSink<flutter::EncodableValue>> status_sink_;
   HANDLE process_ = nullptr;
   mutable std::mutex process_mutex_;
   mutable std::mutex status_mutex_;
