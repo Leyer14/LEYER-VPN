@@ -1,5 +1,5 @@
 #include "leyer_windows_vpn.h"
-#include <iphlpapi.h>
+#include <netioapi.h>
 #include <shlobj.h>
 #include <shellapi.h>
 #include <wincrypt.h>
@@ -105,22 +105,18 @@ bool LeyerWindowsVpn::IsRunning() {
 }
 
 bool LeyerWindowsVpn::HasTunAdapter() const {
-  ULONG size = 16 * 1024;
-  std::vector<unsigned char> buffer(size);
-  ULONG result = GetAdaptersAddresses(AF_UNSPEC, GAA_FLAG_INCLUDE_PREFIX, nullptr,
-      reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data()), &size);
-  if (result == ERROR_BUFFER_OVERFLOW) {
-    buffer.resize(size);
-    result = GetAdaptersAddresses(AF_UNSPEC, GAA_FLAG_INCLUDE_PREFIX, nullptr,
-        reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data()), &size);
+  PMIB_IF_TABLE2 table = nullptr;
+  if (GetIfTable2(&table) != NO_ERROR || !table) return false;
+  bool found = false;
+  for (ULONG i = 0; i < table->NumEntries; ++i) {
+    const auto& row = table->Table[i];
+    if (Lower(row.Alias) == L"leyer vpn" && row.OperStatus == IfOperStatusUp) {
+      found = true;
+      break;
+    }
   }
-  if (result != NO_ERROR) return false;
-  auto* adapter = reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data());
-  for (; adapter; adapter = adapter->Next) {
-    if (!adapter->FriendlyName) continue;
-    if (Lower(adapter->FriendlyName) == L"leyer vpn") return true;
-  }
-  return false;
+  FreeMibTable(table);
+  return found;
 }
 
 std::string LeyerWindowsVpn::CurrentStatus() const {
@@ -146,8 +142,10 @@ std::string LeyerWindowsVpn::ReadLogTail() const {
   std::ifstream in(LogPath(), std::ios::binary);
   if (!in) return {};
   in.seekg(0, std::ios::end);
-  const auto length = in.tellg();
-  const auto start = length > 6000 ? length - 6000 : 0;
+  const std::streamoff length = static_cast<std::streamoff>(in.tellg());
+  const std::streamoff start = length > 6000
+      ? length - static_cast<std::streamoff>(6000)
+      : static_cast<std::streamoff>(0);
   in.seekg(start, std::ios::beg);
   std::ostringstream out;
   out << in.rdbuf();
