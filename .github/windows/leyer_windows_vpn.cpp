@@ -1,5 +1,5 @@
 #include "leyer_windows_vpn.h"
-#include <netioapi.h>
+#include <iphlpapi.h>
 #include <shlobj.h>
 #include <shellapi.h>
 #include <wincrypt.h>
