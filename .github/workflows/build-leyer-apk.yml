@@ -68,6 +68,9 @@ jobs:
           echo '--- PATCHED CONNECT BUTTON ---'
           grep -n -A12 'final buttonLabel' /tmp/leyer-source/LEYER-VPN/app/lib/screens/home/widgets/home_controls.dart
 
+      - name: Apply WireGuard registry model and tests
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/apply_wireguard_overlay.py" /tmp/leyer-source/LEYER-VPN
+
       - name: Upload unpacked source for design work
         uses: actions/upload-artifact@v4
         with:
@@ -106,6 +109,7 @@ jobs:
           ./scripts/fetch-libbox.sh
           cd app
           flutter pub get
+          flutter test test/models/wireguard_server_test.dart
 
       - name: Build Android ARM64 APK
         working-directory: /tmp/leyer-source/LEYER-VPN/app
@@ -123,6 +127,7 @@ jobs:
 
   windows-desktop:
     name: Windows 11 desktop build (native VPN bridge + sing-box)
+    needs: build
     runs-on: windows-latest
     steps:
       - name: Checkout Windows backend overlays
@@ -132,7 +137,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: LEYER-VPN-source-for-editing
-          run-id: 51537304932
+          run-id: ${{ github.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
           path: C:\\leyer-source
