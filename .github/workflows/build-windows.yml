@@ -125,12 +125,12 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $release = Invoke-RestMethod -Headers @{ 'User-Agent' = 'LEYER-VPN-CI' } -Uri 'https://api.github.com/repos/Leadaxe/sing-box-lx/releases/latest'
-          $asset = $release.assets | Where-Object { $_.name.EndsWith('windows-amd64.zip') } | Select-Object -First 1
-          if (-not $asset) { throw 'No sing-box-lx Windows amd64 release asset found.' }
           $bundle = 'C:\leyer-source\LEYER-VPN\app\build\windows\x64\runner\Release'
           $coreZip = Join-Path $env:RUNNER_TEMP 'sing-box-windows-amd64.zip'
-          Invoke-WebRequest -Headers @{ 'User-Agent' = 'LEYER-VPN-CI' } -Uri $asset.browser_download_url -OutFile $coreZip
+          $coreUrl = 'https://github.com/Leadaxe/sing-box-lx/releases/download/v1.14.11-lx.61/sing-box-1.14.11-lx.61-windows-amd64.zip'
+          Invoke-WebRequest -Uri $coreUrl -OutFile $coreZip
+          $coreHash = (Get-FileHash $coreZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($coreHash -ne 'eff58b39882f308be12e67ea882657d3ba2e63f998cbefc645fd047c10bedb9d') { throw "sing-box archive checksum mismatch: $coreHash" }
           $coreDir = Join-Path $env:RUNNER_TEMP 'sing-box-core'
           Expand-Archive -Path $coreZip -DestinationPath $coreDir -Force
           $exe = Get-ChildItem -Path $coreDir -Filter 'sing-box.exe' -Recurse | Select-Object -First 1
