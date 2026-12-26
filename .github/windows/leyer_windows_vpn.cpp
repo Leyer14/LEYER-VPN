@@ -75,7 +75,7 @@ std::wstring LeyerWindowsVpn::DataDir() const {
   return dir;
 }
 std::wstring LeyerWindowsVpn::ConfigPath() const { return DataDir() + L"\\config.json"; }
-std::wstring LeyerWindowsVpn::LogPath() const { return DataDir() + L"\\sing-box.log"; }
+std::wstring LeyerWindowsVpn::LogPath() const { const auto dir = DataDir() + L"\\logs"; std::error_code ec; std::filesystem::create_directories(dir, ec); return dir + L"\\sing-box.log"; }
 
 bool LeyerWindowsVpn::IsRunning() {
   if (!process_) return false;
