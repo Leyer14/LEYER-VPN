@@ -192,7 +192,9 @@ bool LeyerWindowsVpn::LoadConfigSecure(std::string* plaintext) const {
     std::stringstream buffer;
     buffer << legacy.rdbuf();
     *plaintext = buffer.str();
-    return const_cast<LeyerWindowsVpn*>(this)->SaveConfigSecure(*plaintext);
+    const bool migrated = const_cast<LeyerWindowsVpn*>(this)->SaveConfigSecure(*plaintext);
+    if (migrated) DeleteFileW((DataDir() + L"\\config.json").c_str());
+    return migrated;
   }
   std::string stored((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
   const std::string magic = "LEYERCFG1";
@@ -318,6 +320,13 @@ bool LeyerWindowsVpn::Start(std::string* error) {
     return true;
   }
   if (IsRunning()) Stop();
+  std::string plaintext;
+  if (!LoadConfigSecure(&plaintext) || !WriteRuntimeConfig(plaintext)) {
+    *error = "Не удалось безопасно прочитать конфигурацию VPN. Проверьте права доступа пользователя.";
+    DeleteFileW(RuntimeConfigPath().c_str());
+    EmitStatus("Stopped", *error);
+    return false;
+  }
   std::string checkError;
   if (!CheckConfig(&checkError)) {
     *error = checkError;
@@ -327,12 +336,6 @@ bool LeyerWindowsVpn::Start(std::string* error) {
   }
   const auto exe = ExePath();
   const auto workingDir = std::filesystem::path(exe).parent_path().wstring();
-  std::string plaintext;
-  if (!LoadConfigSecure(&plaintext) || !WriteRuntimeConfig(plaintext)) {
-    *error = "Не удалось безопасно прочитать конфигурацию VPN. Проверьте права доступа пользователя.";
-    EmitStatus("Stopped", *error);
-    return false;
-  }
   const std::wstring parameters = L"run -c " + Quote(RuntimeConfigPath()) + L" -D " + Quote(DataDir());
   SHELLEXECUTEINFOW launch{};
   launch.cbSize = sizeof(launch);
