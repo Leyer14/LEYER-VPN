@@ -14,6 +14,10 @@ on:
       - 'app/test/**'
       - 'app/pubspec.yaml'
 
+concurrency:
+  group: leyer-vpn-windows-x64
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
