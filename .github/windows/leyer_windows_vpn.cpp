@@ -2,6 +2,7 @@
 #include <iphlpapi.h>
 #include <shlobj.h>
 #include <shellapi.h>
+#include <wincrypt.h>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -11,6 +12,7 @@
 #include <cwctype>
 
 #pragma comment(lib, "iphlpapi.lib")
+#pragma comment(lib, "crypt32.lib")
 
 namespace {
 std::wstring Quote(const std::wstring& value) {
@@ -86,7 +88,8 @@ std::wstring LeyerWindowsVpn::DataDir() const {
   std::filesystem::create_directories(dir, ec);
   return dir;
 }
-std::wstring LeyerWindowsVpn::ConfigPath() const { return DataDir() + L"\\config.json"; }
+std::wstring LeyerWindowsVpn::ConfigPath() const { return DataDir() + L"\\config.dat"; }
+std::wstring LeyerWindowsVpn::RuntimeConfigPath() const { return DataDir() + L"\\runtime-config.json"; }
 std::wstring LeyerWindowsVpn::LogPath() const { const auto dir = DataDir() + L"\\logs"; std::error_code ec; std::filesystem::create_directories(dir, ec); return dir + L"\\sing-box.log"; }
 
 bool LeyerWindowsVpn::IsRunning() {
@@ -151,13 +154,91 @@ std::string LeyerWindowsVpn::ReadLogTail() const {
   return out.str();
 }
 
+bool LeyerWindowsVpn::SaveConfigSecure(const std::string& plaintext) {
+  if (plaintext.size() > MAXDWORD) return false;
+  DATA_BLOB input{};
+  input.cbData = static_cast<DWORD>(plaintext.size());
+  input.pbData = reinterpret_cast<BYTE*>(const_cast<char*>(plaintext.data()));
+  BYTE entropyBytes[] = {'L','E','Y','E','R','-','V','P','N','-','C','F','G','1'};
+  DATA_BLOB entropy{static_cast<DWORD>(sizeof(entropyBytes)), entropyBytes};
+  DATA_BLOB encrypted{};
+  if (!CryptProtectData(&input, L"LEYER VPN configuration", &entropy, nullptr,
+          nullptr, CRYPTPROTECT_UI_FORBIDDEN, &encrypted)) {
+    return false;
+  }
+  const std::string magic = "LEYERCFG1";
+  const auto path = ConfigPath();
+  const auto temp = path + L".tmp";
+  std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+  out.write(magic.data(), static_cast<std::streamsize>(magic.size()));
+  out.write(reinterpret_cast<const char*>(encrypted.pbData),
+      static_cast<std::streamsize>(encrypted.cbData));
+  out.close();
+  SecureZeroMemory(encrypted.pbData, encrypted.cbData);
+  LocalFree(encrypted.pbData);
+  const bool saved = static_cast<bool>(out) &&
+      MoveFileExW(temp.c_str(), path.c_str(),
+          MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+  if (!saved) DeleteFileW(temp.c_str());
+  return saved;
+}
+
+bool LeyerWindowsVpn::LoadConfigSecure(std::string* plaintext) const {
+  std::ifstream in(ConfigPath(), std::ios::binary);
+  if (!in) {
+    // Migrate an older plaintext config.json once, then keep only the DPAPI file.
+    std::ifstream legacy(DataDir() + L"\\config.json", std::ios::binary);
+    if (!legacy) return false;
+    std::stringstream buffer;
+    buffer << legacy.rdbuf();
+    *plaintext = buffer.str();
+    return const_cast<LeyerWindowsVpn*>(this)->SaveConfigSecure(*plaintext);
+  }
+  std::string stored((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  const std::string magic = "LEYERCFG1";
+  if (stored.compare(0, magic.size(), magic) != 0) {
+    // Migration path for an unencrypted file created by an earlier preview.
+    *plaintext = stored;
+    return const_cast<LeyerWindowsVpn*>(this)->SaveConfigSecure(*plaintext);
+  }
+  const auto encryptedSize = stored.size() - magic.size();
+  if (encryptedSize == 0 || encryptedSize > MAXDWORD) return false;
+  DATA_BLOB encrypted{};
+  encrypted.cbData = static_cast<DWORD>(encryptedSize);
+  encrypted.pbData = reinterpret_cast<BYTE*>(stored.data() + magic.size());
+  BYTE entropyBytes[] = {'L','E','Y','E','R','-','V','P','N','-','C','F','G','1'};
+  DATA_BLOB entropy{static_cast<DWORD>(sizeof(entropyBytes)), entropyBytes};
+  DATA_BLOB decrypted{};
+  if (!CryptUnprotectData(&encrypted, nullptr, &entropy, nullptr, nullptr,
+          CRYPTPROTECT_UI_FORBIDDEN, &decrypted)) {
+    return false;
+  }
+  plaintext->assign(reinterpret_cast<const char*>(decrypted.pbData), decrypted.cbData);
+  SecureZeroMemory(decrypted.pbData, decrypted.cbData);
+  LocalFree(decrypted.pbData);
+  return true;
+}
+
+bool LeyerWindowsVpn::WriteRuntimeConfig(const std::string& plaintext) const {
+  const auto path = RuntimeConfigPath();
+  const auto temp = path + L".tmp";
+  std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+  out.write(plaintext.data(), static_cast<std::streamsize>(plaintext.size()));
+  out.close();
+  const bool saved = static_cast<bool>(out) &&
+      MoveFileExW(temp.c_str(), path.c_str(),
+          MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+  if (!saved) DeleteFileW(temp.c_str());
+  return saved;
+}
+
 bool LeyerWindowsVpn::CheckConfig(std::string* error) {
   const auto exe = ExePath();
   if (exe.empty() || !std::filesystem::exists(exe)) {
     *error = "Не найден sing-box.exe рядом с приложением.";
     return false;
   }
-  std::ifstream config(ConfigPath(), std::ios::binary);
+  std::ifstream config(RuntimeConfigPath(), std::ios::binary);
   if (!config) {
     *error = "Сначала импортируйте конфигурацию VPN.";
     return false;
@@ -189,7 +270,7 @@ bool LeyerWindowsVpn::CheckConfig(std::string* error) {
   HANDLE nullInput = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
       &sa, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
   startup.hStdInput = nullInput;
-  std::wstring command = Quote(exe) + L" check -c " + Quote(ConfigPath());
+  std::wstring command = Quote(exe) + L" check -c " + Quote(RuntimeConfigPath());
   std::vector<wchar_t> mutableCommand(command.begin(), command.end());
   mutableCommand.push_back(L'\0');
   PROCESS_INFORMATION info{};
@@ -240,12 +321,19 @@ bool LeyerWindowsVpn::Start(std::string* error) {
   std::string checkError;
   if (!CheckConfig(&checkError)) {
     *error = checkError;
+    DeleteFileW(RuntimeConfigPath().c_str());
     EmitStatus("Stopped", checkError);
     return false;
   }
   const auto exe = ExePath();
   const auto workingDir = std::filesystem::path(exe).parent_path().wstring();
-  const std::wstring parameters = L"run -c " + Quote(ConfigPath()) + L" -D " + Quote(DataDir());
+  std::string plaintext;
+  if (!LoadConfigSecure(&plaintext) || !WriteRuntimeConfig(plaintext)) {
+    *error = "Не удалось безопасно прочитать конфигурацию VPN. Проверьте права доступа пользователя.";
+    EmitStatus("Stopped", *error);
+    return false;
+  }
+  const std::wstring parameters = L"run -c " + Quote(RuntimeConfigPath()) + L" -D " + Quote(DataDir());
   SHELLEXECUTEINFOW launch{};
   launch.cbSize = sizeof(launch);
   launch.fMask = SEE_MASK_NOCLOSEPROCESS;
@@ -259,6 +347,7 @@ bool LeyerWindowsVpn::Start(std::string* error) {
     *error = code == ERROR_CANCELLED
         ? "Запуск отменён в окне контроля учётных записей Windows."
         : "Не удалось запустить VPN с правами администратора (Win32 " + std::to_string(code) + ").";
+    DeleteFileW(RuntimeConfigPath().c_str());
     EmitStatus("Stopped", *error);
     return false;
   }
@@ -270,10 +359,12 @@ bool LeyerWindowsVpn::Start(std::string* error) {
   for (int i = 0; i < 150; ++i) {
     if (!IsRunning()) {
       *error = "sing-box завершился во время запуска. " + ReadLogTail();
+      DeleteFileW(RuntimeConfigPath().c_str());
       EmitStatus("Stopped", *error);
       return false;
     }
     if (HasTunAdapter()) {
+      DeleteFileW(RuntimeConfigPath().c_str());
       EmitStatus("Started");
       StartMonitor();
       return true;
@@ -294,6 +385,7 @@ void LeyerWindowsVpn::StartMonitor() {
     bool wasActive = true;
     while (!monitor_stop_.load()) {
       if (!IsRunning()) {
+        DeleteFileW(RuntimeConfigPath().c_str());
         EmitStatus("Stopped", ReadLogTail());
         return;
       }
@@ -341,6 +433,7 @@ void LeyerWindowsVpn::Stop() {
       process_ = nullptr;
     }
   }
+  DeleteFileW(RuntimeConfigPath().c_str());
   EmitStatus("Stopped");
 }
 
@@ -354,21 +447,14 @@ void LeyerWindowsVpn::HandleMethod(const MethodCall& call,
     if (it == args->end() || !std::holds_alternative<std::string>(it->second)) {
       result->Success(flutter::EncodableValue(false)); return;
     }
-    const auto path = ConfigPath();
-    const auto temp = path + L".tmp";
-    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
-    out << std::get<std::string>(it->second);
-    out.close();
-    const bool saved = static_cast<bool>(out) && MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
-    if (!saved) DeleteFileW(temp.c_str());
+    const bool saved = SaveConfigSecure(std::get<std::string>(it->second));
     result->Success(flutter::EncodableValue(saved));
     return;
   }
   if (method == "getConfig") {
-    std::ifstream in(ConfigPath(), std::ios::binary);
-    std::stringstream s;
-    if (in) s << in.rdbuf();
-    result->Success(flutter::EncodableValue(in || in.eof() ? s.str() : "{}"));
+    std::string plaintext;
+    const bool loaded = LoadConfigSecure(&plaintext);
+    result->Success(flutter::EncodableValue(loaded ? plaintext : "{}"));
     return;
   }
   if (method == "getFilesDir") {
