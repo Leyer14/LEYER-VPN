@@ -82,5 +82,16 @@ dart_file.write_text(dart.replace(old, new, 1), encoding='utf-8')
 utils_cpp = runner / 'utils.cpp'
 if utils_cpp.exists():
     utils_text = utils_cpp.read_text(encoding='utf-8')
-    if '#include <shellapi.h>' not in utils_text:
-        utils_cpp.write_text('#include <shellapi.h>\\n' + utils_text, encoding='utf-8')
+    # WIN32_LEAN_AND_MEAN removes Shell API declarations from windows.h.
+    # Establish Windows SDK macros before shellapi.h, and include vector
+    # explicitly because utils.cpp uses std::vector.
+    marker = '// LEYER Windows runner SDK includes'
+    if marker not in utils_text:
+        utils_text = (
+            marker + '\n'
+            '#include <windows.h>\n'
+            '#include <shellapi.h>\n'
+            '#include <vector>\n'
+            + utils_text
+        )
+        utils_cpp.write_text(utils_text, encoding='utf-8')
