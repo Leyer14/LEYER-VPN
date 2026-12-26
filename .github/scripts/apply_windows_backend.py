@@ -76,3 +76,11 @@ new = """  Future<bool> saveConfig(String config) async {
     final ok = await _invoke<bool>(
 """
 dart_file.write_text(dart.replace(old, new, 1), encoding='utf-8')
+
+# WIN32_LEAN_AND_MEAN removes the legacy shell declarations from windows.h.
+# Flutter's standard runner utility still calls CommandLineToArgvW.
+utils_cpp = runner / 'utils.cpp'
+if utils_cpp.exists():
+    utils_text = utils_cpp.read_text(encoding='utf-8')
+    if '#include <shellapi.h>' not in utils_text:
+        utils_cpp.write_text('#include <shellapi.h>\\n' + utils_text, encoding='utf-8')
