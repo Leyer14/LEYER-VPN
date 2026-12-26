@@ -4,7 +4,9 @@ on:
   push:
     paths:
       - "servers/**"
+      - "server/**"
       - "scripts/validate_server_registry.py"
+      - "server/scripts/**"
       - ".github/workflows/validate-wireguard-registry.yml"
   pull_request:
     paths:
@@ -23,3 +25,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate registry structure and reject private material
         run: python3 scripts/validate_server_registry.py
+      - name: Check server bootstrap shell syntax
+        run: bash -n server/scripts/bootstrap-wireguard-exit-node.sh
