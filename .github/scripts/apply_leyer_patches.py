@@ -443,6 +443,84 @@ if win_anchor not in s:
 s = s.replace(win_anchor, win_insert, 1)
 p.write_text(s)
 
+field_anchor = "  StreamSubscription<TunnelStatusEvent>? _statusSub;\\n"
+field_insert = """  StreamSubscription<TunnelStatusEvent>? _statusSub;
+  String? _windowsBaselinePublicIp;
+"""
+if field_anchor not in s:
+    raise SystemExit("Windows baseline IP field anchor not found")
+s = s.replace(field_anchor, field_insert, 1)
+
+helper_anchor = "  Future<bool> _startInternal() async {"
+helper_insert = """  Future<String?> _readWindowsPublicIp() async {
+    if (!Platform.isWindows) return null;
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 5);
+    try {
+      final request = await client
+          .getUrl(Uri.parse('https://api.ipify.org'))
+          .timeout(const Duration(seconds: 5));
+      final response = await request.close().timeout(
+            const Duration(seconds: 5),
+          );
+      final body = await utf8.decoder.bind(response).join().timeout(
+            const Duration(seconds: 4),
+          );
+      final address = InternetAddress.tryParse(body.trim());
+      return response.statusCode == 200 ? address?.address : null;
+    } catch (e) {
+      _addDebug(DebugSource.app, 'Windows baseline IP check unavailable: $e');
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<bool> _startInternal() async {"""
+if helper_anchor not in s:
+    raise SystemExit("Windows baseline IP helper anchor not found")
+s = s.replace(helper_anchor, helper_insert, 1)
+s = s.replace("""  Future<bool> _startInternal() async {
+    if (!await _staleConfigGate()) return false;
+    await _pushNotificationLabels();""", """  Future<bool> _startInternal() async {
+    if (!await _staleConfigGate()) return false;
+    if (Platform.isWindows) {
+      _windowsBaselinePublicIp = await _readWindowsPublicIp();
+      if (_windowsBaselinePublicIp != null) {
+        _addDebug(DebugSource.app,
+            'Windows pre-VPN public IP: $_windowsBaselinePublicIp');
+      }
+    }
+    await _pushNotificationLabels();""", 1)
+p.write_text(s)
+
+p = ROOT / "lib/controllers/home_controller/ping_orchestration.dart"
+s = p.read_text()
+mixin_anchor = "  Future<bool> switchNode(String nodeTag);\\n"
+mixin_insert = "  Future<bool> switchNode(String nodeTag);\\n  String? get _windowsBaselinePublicIp;\\n"
+if mixin_anchor not in s:
+    raise SystemExit("PingMixin Windows baseline getter anchor not found")
+s = s.replace(mixin_anchor, mixin_insert, 1)
+needle = """        if (response.statusCode == 200 && exitIp != null) {
+          _addDebug(DebugSource.app,
+              'Windows VPN egress verified: ${exitIp.address}');
+          return _state.tunnelUp;
+        }"""
+replacement = """        if (response.statusCode == 200 && exitIp != null) {
+          if (_windowsBaselinePublicIp != null &&
+              exitIp.address == _windowsBaselinePublicIp) {
+            _addDebug(DebugSource.app,
+                'Windows VPN did not change the public egress IP');
+            return false;
+          }
+          _addDebug(DebugSource.app,
+              'Windows VPN egress verified: ${exitIp.address}');
+          return _state.tunnelUp;
+        }"""
+if needle not in s:
+    raise SystemExit("Windows egress compare anchor not found")
+s = s.replace(needle, replacement, 1)
+p.write_text(s)
 # Wake-only recovery: probe the real data path, then escalate gently.
 p = ROOT / "lib/controllers/home_controller.dart"
 s = p.read_text()
