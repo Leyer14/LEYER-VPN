@@ -40,10 +40,14 @@ States: disconnected, authorizing, connecting, connected, reconnecting, disconne
 - Entitlements, provisioning, signing, and Apple Developer distribution are required for device installation / App Store release. A Windows or Linux CI runner cannot sign or validate the final iOS app; Xcode on macOS is required.
 - includeAllNetworks / on-demand behavior and kill-switch-like behavior are subject to iOS API and entitlement limitations.
 
-### Windows (future)
-- Separate native Windows tunnel backend; Android VpnService and iOS NetworkExtension are not reusable.
-- Evaluate official WireGuard for Windows service / embeddable tunnel APIs. Keep this isolated behind the same Flutter contract.
-- No Windows build is considered a working VPN until routes, DNS, IPv4/IPv6, reconnect, stop cleanup, and traffic are tested on Windows 11.
+### Windows 11 x64 (active target)
+- Android and iOS work is paused; the current release target is Windows 11 x64 only.
+- Flutter desktop UI is hosted by the standard Windows runner. A C++ MethodChannel/EventChannel bridge owns the Windows tunnel process lifecycle.
+- sing-box is the Windows data plane and Wintun is the TUN adapter. The Windows build bundles the x64 sing-box core and checksum-verified Wintun DLL.
+- The Windows config adapter removes Android package filters and Android-only platform options, sets the adapter name to `LEYER VPN`, enables automatic routing / strict routing, and enables outbound interface detection to prevent a routing loop.
+- UAC elevation is requested only when starting the TUN tunnel. The app itself installs per-user.
+- `Connected` is emitted only after the sing-box process remains alive and the named Wintun adapter appears. The native status stream also reports start / stop failures with core diagnostics.
+- Still required before production: physical Windows 11 traffic tests for egress IP, DNS, IPv4/IPv6 leak behavior, network handover, route restoration, and clean stop. Adapter presence alone does not prove that the remote server is reachable.
 
 ## Server directory and provisioning
 The public registry contains metadata only. Client private keys are generated on the device. A server must be provisioned by an operator and have a matching peer public key before it can be offered. Registry entries must be health-checked and carry a last-checked timestamp. Ping and health are measurements, not guarantees.
@@ -70,4 +74,4 @@ A platform is not called production-ready until:
 7. tests are run on physical devices and results are recorded.
 
 ## Migration from current code
-The current repository is a Flutter client built around sing-box / libbox. It already parses WireGuard profiles and maps them to sing-box WireGuard endpoints, so Android should retain one VpnService owner rather than introducing a conflicting second service. The immediate work is to connect the validated server catalogue to real provisioned profiles, harden secret storage and prove traffic/DNS/routing on a physical Android device. iOS still needs a separate Packet Tunnel extension. The existing Windows bridge remains experimental and must not be presented as production-ready.
+The current repository is a Flutter client built around sing-box / libbox. The active implementation path is the Windows desktop runner with a native C++ lifecycle bridge, sing-box core, Wintun adapter, per-user config storage, UAC elevation on connect, and native status events. The Android and iOS targets are paused. The Windows backend is still under validation and must not be called production-ready until real traffic and route cleanup are tested on Windows 11.
