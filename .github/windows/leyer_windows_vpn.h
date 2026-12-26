@@ -1,5 +1,4 @@
 #pragma once
-#include <winsock2.h>
 #include <flutter/method_channel.h>
 #include <flutter/event_channel.h>
 #include <flutter/event_sink.h>
