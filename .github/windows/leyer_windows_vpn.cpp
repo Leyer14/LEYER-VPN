@@ -40,8 +40,29 @@ LeyerWindowsVpn::LeyerWindowsVpn(flutter::BinaryMessenger* messenger) {
   channel_->SetMethodCallHandler([this](const MethodCall& call, auto result) {
     HandleMethod(call, std::move(result));
   });
+  status_channel_ = std::make_unique<flutter::EventChannel<flutter::EncodableValue>>(
+      messenger, "com.leadaxe.lxbox/status_events", &flutter::StandardMethodCodec::GetInstance());
+  status_channel_->SetStreamHandler(
+      std::make_unique<flutter::StreamHandlerFunctions<flutter::EncodableValue>>(
+          [this](const flutter::EncodableValue*,
+                 std::unique_ptr<flutter::EventSink<flutter::EncodableValue>>&& events)
+              -> std::unique_ptr<flutter::StreamHandlerError<flutter::EncodableValue>> {
+            status_sink_ = std::move(events);
+            const bool active = IsRunning() && HasTunAdapter();
+            EmitStatus(active ? "Started" : "Stopped");
+            return nullptr;
+          },
+          [this](const flutter::EncodableValue*)
+              -> std::unique_ptr<flutter::StreamHandlerError<flutter::EncodableValue>> {
+            status_sink_.reset();
+            return nullptr;
+          }));
 }
-LeyerWindowsVpn::~LeyerWindowsVpn() { Stop(); }
+LeyerWindowsVpn::~LeyerWindowsVpn() {
+  Stop();
+  if (status_channel_) status_channel_->SetStreamHandler(nullptr);
+  status_sink_.reset();
+}
 
 std::wstring LeyerWindowsVpn::DataDir() const {
   PWSTR path = nullptr;
@@ -62,7 +83,6 @@ bool LeyerWindowsVpn::IsRunning() {
   if (!GetExitCodeProcess(process_, &code) || code != STILL_ACTIVE) {
     CloseHandle(process_);
     process_ = nullptr;
-    status_ = "Stopped";
     return false;
   }
   return true;
@@ -85,6 +105,19 @@ bool LeyerWindowsVpn::HasTunAdapter() const {
     if (Lower(adapter->FriendlyName) == L"leyer vpn") return true;
   }
   return false;
+}
+
+void LeyerWindowsVpn::EmitStatus(const std::string& status, const std::string& reason) {
+  status_ = status;
+  if (!status_sink_) return;
+  flutter::EncodableMap payload;
+  payload[flutter::EncodableValue("status")] = flutter::EncodableValue(status);
+  if (!reason.empty()) {
+    const std::string bounded = reason.size() > 3500 ? reason.substr(reason.size() - 3500) : reason;
+    payload[flutter::EncodableValue("error")] = flutter::EncodableValue(bounded);
+    payload[flutter::EncodableValue("core_error")] = flutter::EncodableValue(bounded);
+  }
+  status_sink_->Success(flutter::EncodableValue(payload));
 }
 
 std::string LeyerWindowsVpn::ReadLogTail() const {
@@ -168,10 +201,18 @@ bool LeyerWindowsVpn::CheckConfig(std::string* error) {
 }
 
 bool LeyerWindowsVpn::Start(std::string* error) {
-  if (IsRunning() && HasTunAdapter()) return true;
+  EmitStatus("Starting");
+  if (IsRunning() && HasTunAdapter()) {
+    EmitStatus("Started");
+    return true;
+  }
   if (IsRunning()) Stop();
   std::string checkError;
-  if (!CheckConfig(&checkError)) { *error = checkError; return false; }
+  if (!CheckConfig(&checkError)) {
+    *error = checkError;
+    EmitStatus("Stopped", checkError);
+    return false;
+  }
   const auto exe = ExePath();
   const auto workingDir = std::filesystem::path(exe).parent_path().wstring();
   const std::wstring parameters = L"run -c " + Quote(ConfigPath()) + L" -D " + Quote(DataDir());
@@ -188,6 +229,7 @@ bool LeyerWindowsVpn::Start(std::string* error) {
     *error = code == ERROR_CANCELLED
         ? "Запуск отменён в окне контроля учётных записей Windows."
         : "Не удалось запустить VPN с правами администратора (Win32 " + std::to_string(code) + ").";
+    EmitStatus("Stopped", *error);
     return false;
   }
   process_ = launch.hProcess;
@@ -196,20 +238,23 @@ bool LeyerWindowsVpn::Start(std::string* error) {
   for (int i = 0; i < 150; ++i) {
     if (!IsRunning()) {
       *error = "sing-box завершился во время запуска. " + ReadLogTail();
+      EmitStatus("Stopped", *error);
       return false;
     }
     if (HasTunAdapter()) {
-      status_ = "Started";
+      EmitStatus("Started");
       return true;
     }
     Sleep(100);
   }
   *error = "sing-box запущен, но сетевой адаптер LEYER VPN не появился. " + ReadLogTail();
   Stop();
+  EmitStatus("Stopped", *error);
   return false;
 }
 
 void LeyerWindowsVpn::Stop() {
+  if (status_ != "Stopped") EmitStatus("Stopping");
   if (process_) {
     if (IsRunning()) {
       // Request graceful shutdown from the child console before force cleanup.
@@ -227,7 +272,7 @@ void LeyerWindowsVpn::Stop() {
     CloseHandle(process_);
     process_ = nullptr;
   }
-  status_ = "Stopped";
+  EmitStatus("Stopped");
 }
 
 void LeyerWindowsVpn::HandleMethod(const MethodCall& call,
@@ -283,8 +328,10 @@ void LeyerWindowsVpn::HandleMethod(const MethodCall& call,
   }
   if (method == "getVpnStatus") {
     const bool active = IsRunning() && HasTunAdapter();
+    const std::string current = active ? "Started" : "Stopped";
+    if (status_ != current) EmitStatus(current, active ? std::string() : ReadLogTail());
     flutter::EncodableMap value;
-    value[flutter::EncodableValue("status")] = flutter::EncodableValue(active ? "Started" : "Stopped");
+    value[flutter::EncodableValue("status")] = flutter::EncodableValue(current);
     value[flutter::EncodableValue("revoked")] = flutter::EncodableValue(false);
     result->Success(flutter::EncodableValue(value));
     return;
