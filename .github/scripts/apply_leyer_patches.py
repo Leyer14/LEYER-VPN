@@ -1,6 +1,7 @@
 from pathlib import Path
+import sys
 
-ROOT = Path("/tmp/leyer-source/LEYER-VPN/app")
+ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("/tmp/leyer-source/LEYER-VPN/app")
 
 # Consistent LEYER dark theme across every screen.
 p = ROOT / "lib/main.dart"
