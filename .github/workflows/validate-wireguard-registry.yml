@@ -1,0 +1,25 @@
+name: Validate WireGuard server registry
+
+on:
+  push:
+    paths:
+      - "servers/**"
+      - "scripts/validate_server_registry.py"
+      - ".github/workflows/validate-wireguard-registry.yml"
+  pull_request:
+    paths:
+      - "servers/**"
+      - "scripts/validate_server_registry.py"
+      - ".github/workflows/validate-wireguard-registry.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate registry structure and reject private material
+        run: python3 scripts/validate_server_registry.py
