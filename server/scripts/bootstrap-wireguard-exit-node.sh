@@ -24,7 +24,10 @@ fi
 if [[ ! "$ENDPOINT" =~ ^[A-Za-z0-9.-]+$ ]]; then
   echo "PUBLIC_ENDPOINT must be an IPv4 address or DNS hostname (no scheme/port)." >&2; exit 2
 fi
-if [[ "$CITY" =~ [[:cntrl:]] ]]; then echo "Invalid city." >&2; exit 2; fi
+if [[ ! "$CITY" =~ ^[A-Za-z0-9][A-Za-z0-9 .'-]{0,47}$ ]]; then
+  echo "CITY must use plain Latin letters, digits, spaces, apostrophes, dots or hyphens." >&2
+  exit 2
+fi
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
