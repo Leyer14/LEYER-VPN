@@ -18,7 +18,7 @@ replace('flutter_window.cpp', 'if (flutter_controller_) {\n    flutter_controlle
 cmake = runner / 'CMakeLists.txt'; s = cmake.read_text(encoding='utf-8')
 if 'leyer_windows_vpn.cpp' not in s:
     s = s.replace('  "flutter_window.cpp"', '  "flutter_window.cpp"\n  "leyer_windows_vpn.cpp"', 1)
-    s += '\ntarget_link_libraries(${BINARY_NAME} PRIVATE "shell32.lib" "ole32.lib" "iphlpapi.lib")\n'
+    s += '\ntarget_link_libraries(${BINARY_NAME} PRIVATE "shell32.lib" "ole32.lib" "iphlpapi.lib" "crypt32.lib")\n'
     cmake.write_text(s, encoding='utf-8')
 print('Windows native lifecycle bridge injected; VPN core will request elevation through UAC when connecting.')
 
