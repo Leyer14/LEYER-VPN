@@ -680,3 +680,34 @@ new_tail = """      _startHeartbeat();
 if old_tail not in s:
     raise SystemExit("HomeController resume tail anchor not found")
 p.write_text(s.replace(old_tail, new_tail, 1))
+
+
+# Windows desktop: Android foreground-notification methods have no Windows handler.
+p = ROOT / "lib/vpn/box_vpn_client.dart"
+s = p.read_text(encoding="utf-8")
+if "import 'dart:io' show Platform;" not in s:
+    anchor = "import 'dart:convert';"
+    if anchor not in s:
+        raise SystemExit("BoxVpnClient import anchor not found")
+    s = s.replace(anchor, anchor + "\\nimport 'dart:io' show Platform;", 1)
+old_title = """  Future<bool> setNotificationTitle(String title) async {
+    final ok = await _invoke<bool>(
+"""
+new_title = """  Future<bool> setNotificationTitle(String title) async {
+    if (!Platform.isAndroid) return true;
+    final ok = await _invoke<bool>(
+"""
+if old_title not in s:
+    raise SystemExit("setNotificationTitle anchor not found")
+s = s.replace(old_title, new_title, 1)
+old_text = """  Future<bool> setNotificationText(String text) async {
+    final ok = await _invoke<bool>(
+"""
+new_text = """  Future<bool> setNotificationText(String text) async {
+    if (!Platform.isAndroid) return true;
+    final ok = await _invoke<bool>(
+"""
+if old_text not in s:
+    raise SystemExit("setNotificationText anchor not found")
+s = s.replace(old_text, new_text, 1)
+p.write_text(s, encoding="utf-8")
