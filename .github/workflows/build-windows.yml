@@ -132,107 +132,14 @@ jobs:
           $vs = & $vswhere -latest -products '*' -property installationPath
           if (-not $vs) { throw 'Visual Studio installation was not found.' }
           $crtRoot = Join-Path $vs 'VC\Redist\MSVC'
+          if (-not (Test-Path $crtRoot)) { throw "Visual C++ runtime folder not found: $crtRoot" }
           $crt = Get-ChildItem -Path $crtRoot -Filter 'Microsoft.VC*.CRT' -Directory -Recurse |
-            Where-Object { Test-Path (Join-Path $_.FullName 'vcruntime140.dll') } |
-            Where-Object { $_.FullName -match '\\x64\\Microsoft\.VC[^\\]+\.CRT        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $bundle = 'C:\leyer-source\LEYER-VPN\app\build\windows\x64\runner\Release'
-          $coreZip = Join-Path $env:RUNNER_TEMP 'sing-box-windows-amd64.zip'
-          $coreUrl = 'https://github.com/Leadaxe/sing-box-lx/releases/download/v1.14.11-lx.61/sing-box-1.14.11-lx.61-windows-amd64.zip'
-          Invoke-WebRequest -Uri $coreUrl -OutFile $coreZip
-          $coreHash = (Get-FileHash $coreZip -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($coreHash -ne 'eff58b39882f308be12e67ea882657d3ba2e63f998cbefc645fd047c10bedb9d') { throw "sing-box archive checksum mismatch: $coreHash" }
-          $coreDir = Join-Path $env:RUNNER_TEMP 'sing-box-core'
-          Expand-Archive -Path $coreZip -DestinationPath $coreDir -Force
-          $exe = Get-ChildItem -Path $coreDir -Filter 'sing-box.exe' -Recurse | Select-Object -First 1
-          if (-not $exe) { throw 'sing-box.exe missing from release archive.' }
-          Copy-Item $exe.FullName $bundle
-          Get-ChildItem -Path $exe.DirectoryName -Filter 'libcronet.dll' -ErrorAction SilentlyContinue | Copy-Item -Destination $bundle
-          Get-ChildItem -Path $exe.DirectoryName -Include 'LICENSE*','COPYING*' -File -ErrorAction SilentlyContinue | ForEach-Object {
-            Copy-Item $_.FullName (Join-Path $bundle ("sing-box-" + $_.Name)) -Force
-          }
-          $wintunZip = Join-Path $env:RUNNER_TEMP 'wintun-0.14.1.zip'
-          Invoke-WebRequest -Uri 'https://www.wintun.net/builds/wintun-0.14.1.zip' -OutFile $wintunZip
-          $hash = (Get-FileHash $wintunZip -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($hash -ne '07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51') { throw 'Wintun archive checksum mismatch.' }
-          $wintunDir = Join-Path $env:RUNNER_TEMP 'wintun'
-          Expand-Archive -Path $wintunZip -DestinationPath $wintunDir -Force
-          $dll = Get-ChildItem -Path $wintunDir -Filter 'wintun.dll' -Recurse | Where-Object { $_.FullName -match 'amd64' } | Select-Object -First 1
-          if (-not $dll) { throw 'AMD64 wintun.dll missing from verified archive.' }
-          Copy-Item $dll.FullName (Join-Path $bundle 'wintun.dll')
-          Get-ChildItem -Path $wintunDir -Include 'LICENSE*','COPYING*' -File -Recurse | ForEach-Object {
-            Copy-Item $_.FullName (Join-Path $bundle ("wintun-" + $_.Name)) -Force
-          }
-          & (Join-Path $bundle 'sing-box.exe') version
-          if ($LASTEXITCODE -ne 0) { throw 'Bundled sing-box executable failed its version check.' }
-          $smoke = Join-Path $env:RUNNER_TEMP 'leyer-windows-smoke.json'
-          @'
-          {
-            "log": {"level": "info"},
-            "inbounds": [{
-              "type": "tun",
-              "tag": "tun-in",
-              "interface_name": "LEYER VPN",
-              "address": ["172.19.0.1/30"],
-              "auto_route": true,
-              "strict_route": true
-            }],
-            "outbounds": [{"type": "direct", "tag": "direct"}],
-            "route": {"auto_detect_interface": true, "final": "direct"}
-          }
-          '@ | Set-Content -Encoding utf8 $smoke
-          & (Join-Path $bundle 'sing-box.exe') check -c $smoke
-          if ($LASTEXITCODE -ne 0) { throw 'sing-box Windows TUN config smoke test failed.' }
-          Get-ChildItem $bundle | Select-Object Name,Length
-
-      - name: Prepare installer payload
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $release = 'C:\leyer-source\LEYER-VPN\app\build\windows\x64\runner\Release'
-          $payload = Join-Path $env:GITHUB_WORKSPACE 'installer\bundle'
-          if (Test-Path $payload) { Remove-Item $payload -Recurse -Force }
-          New-Item -ItemType Directory -Force -Path $payload | Out-Null
-          Copy-Item "$release\*" $payload -Recurse -Force
-          if (-not (Test-Path (Join-Path $payload 'lxbox.exe'))) { throw 'Application executable missing from installer payload.' }
-          Get-ChildItem $payload -File | Measure-Object -Property Length -Sum
-
-      - name: Install Inno Setup
-        shell: pwsh
-        run: |
-          choco install innosetup --no-progress -y
-          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed.' }
-
-      - name: Compile Windows installer
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
-          if (-not (Test-Path $iscc)) { throw 'Inno Setup compiler not found.' }
-          & $iscc "$env:GITHUB_WORKSPACE\installer\windows\LEYER-VPN.iss"
-          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed.' }
-
-      - name: Create portable ZIP
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          Compress-Archive -Path 'installer\bundle\*' -DestinationPath 'LEYER-VPN-windows-x64-portable.zip' -Force
-
-      - name: Upload Windows installer and portable application
-        uses: actions/upload-artifact@v4
-        with:
-          name: LEYER-VPN-Windows-11-x64
-          path: |
-            installer/windows/output/LEYER-VPN-Setup-x64.exe
-            LEYER-VPN-windows-x64-portable.zip
-          if-no-files-found: error
-          retention-days: 30
- } |
+            Where-Object { $_.FullName -match '\\x64\\Microsoft\.VC[^\\]+\.CRT$' -and (Test-Path (Join-Path $_.FullName 'vcruntime140.dll')) } |
             Sort-Object FullName -Descending |
             Select-Object -First 1
           if (-not $crt) { throw "x64 Visual C++ runtime files were not found under $crtRoot." }
-          Get-ChildItem $crt.FullName -File | Where-Object { $_.Extension -eq '.dll' -or $_.Name -eq 'Microsoft.VC143.CRT.manifest' } |
+          Get-ChildItem $crt.FullName -File |
+            Where-Object { $_.Extension -eq '.dll' -or $_.Name -eq 'Microsoft.VC143.CRT.manifest' } |
             Copy-Item -Destination $bundle -Force
           foreach ($required in @('msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll')) {
             if (-not (Test-Path (Join-Path $bundle $required))) { throw "Required app-local runtime missing: $required" }
