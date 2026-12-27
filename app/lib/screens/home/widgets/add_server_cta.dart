@@ -68,6 +68,8 @@ class _AddServerCtaState extends State<AddServerCta>
     (name: 'Япония', flag: '🇯🇵', slug: 'japan'),
   ];
 
+  static const _countryCodes = <String, String>{'united-kingdom': 'GB', 'germany': 'DE', 'hong-kong': 'HK', 'netherlands': 'NL', 'singapore': 'SG', 'united-states': 'US', 'taiwan': 'TW', 'france': 'FR', 'south-korea': 'KR', 'japan': 'JP'};
+
   void _openFreeServers() {
     const violet = Color(0xFFB77AFF);
     showModalBottomSheet<void>(
@@ -138,7 +140,7 @@ class _AddServerCtaState extends State<AddServerCta>
                       onTap: () async {
                         Navigator.pop(sheetContext);
                         final url =
-                            'https://radarhub.top/by-country/${country.slug}.txt';
+                            'https://radarhub.top/regions/${_countryCodes[country.slug]}.txt';
                         try {
                           await widget.subController.addFromInput(url);
                           if (widget.subController.lastError != null) {
