@@ -26,12 +26,13 @@ class _FreeServerPickerScreenState extends State<FreeServerPickerScreen> {
     (name: 'Япония', flag: '🇯🇵', slug: 'japan'),
   ];
   String? loading;
+  static const countryCodes = <String, String>{'united-kingdom': 'GB', 'germany': 'DE', 'hong-kong': 'HK', 'netherlands': 'NL', 'singapore': 'SG', 'united-states': 'US', 'taiwan': 'TW', 'france': 'FR', 'south-korea': 'KR', 'japan': 'JP'};
 
   Future<void> add(({String name, String flag, String slug}) country) async {
     if (loading != null) return;
     setState(() => loading = country.slug);
     try {
-      await widget.subController.addFromInput('https://radarhub.top/by-country/${country.slug}.txt');
+      await widget.subController.addFromInput('https://radarhub.top/regions/${countryCodes[country.slug]}.txt');
       if (widget.subController.lastError != null) throw StateError('Import failed');
       await regenerateSourcesConfig(widget.subController, widget.controller);
       if (!mounted) return;
