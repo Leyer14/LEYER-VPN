@@ -227,8 +227,8 @@ start_insert = """    if (!mounted) return;
     // LEYER: load a second independently maintained server source on first tap.
     // Nodes are published after real HTTP-through-proxy checks and refreshed hourly.
     const autoServerSources = <String>[
+      'https://radarhub.top/v2ray.txt',
       'https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/v2ray-base64.txt',
-      'https://cdn.jsdelivr.net/gh/Au1rxx/free-vpn-subscriptions@main/output/v2ray-base64.txt',
     ];
     var autoSourceReady = _subController.entries.any(
       (entry) => entry.list is SubscriptionServers &&\n          autoServerSources.contains((entry.list as SubscriptionServers).url) &&\n          entry.list.nodes.isNotEmpty,
