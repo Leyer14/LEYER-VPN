@@ -689,7 +689,7 @@ if "import 'dart:io' show Platform;" not in s:
     anchor = "import 'dart:convert';"
     if anchor not in s:
         raise SystemExit("BoxVpnClient import anchor not found")
-    s = s.replace(anchor, anchor + "\\nimport 'dart:io' show Platform;", 1)
+    s = s.replace(anchor, anchor + "\nimport 'dart:io' show Platform;", 1)
 old_title = """  Future<bool> setNotificationTitle(String title) async {
     final ok = await _invoke<bool>(
 """
